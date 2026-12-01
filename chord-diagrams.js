@@ -21,6 +21,9 @@ style.textContent=[
 '.lm-db-note{font-size:11px;color:var(--mut);line-height:1.4;padding:4px 6px 10px}',
 '.lm-db-note a{color:var(--ac);text-decoration:underline}',
 '.lm-inversions{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin:10px 0}',
+'.lm-chord-select{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin:10px 0 12px}',
+'.lm-chord-select button{border:1px solid var(--edge);border-radius:12px;padding:8px 12px;background:var(--glass);color:var(--fg);font-size:13px;font-weight:700;min-width:82px}',
+'.lm-chord-select button.on{background:var(--ac);color:var(--bg);border-color:var(--ac)}',
 '.lm-inversions button{border:1px solid var(--edge);border-radius:99px;padding:8px 12px;background:var(--glass);font-size:13px;font-weight:700;color:var(--fg)}',
 '.lm-inversions button.on{background:var(--ac);color:var(--bg);border-color:var(--ac)}',
 '.lm-bass-diagram{width:100%;overflow-x:auto;padding:4px 0}',
@@ -269,10 +272,35 @@ function bassSvg(chord,inversion){
  return s+'</svg>';
 }
 if(S.diag==='guitar')S.diag='guitar6';else if(S.diag==='piano'||S.diag==='uke')S.diag='off';
-function currentChord(){
- var bar=(Pl.on&&P.curBar>=0)?P.curBar:P.startBar;
- var ch=chordAtBeat(resolveChords(P.song,bar),0);
- return shiftChord(ch,P.shift,useFlats(P.song.key,P.shift));
+function activeBarChords(){
+ var bar=(Pl.on&&P.curBar>=0)?P.curBar:((P.curBar>=0)?P.curBar:P.startBar);
+ return resolveChords(P.song,bar);
+}
+function currentChord(index){
+ var list=activeBarChords(),ix=index==null?(Number(S.diagChordIndex)||0):Number(index);
+ ix=Math.max(0,Math.min(list.length-1,ix));
+ S.diagChordIndex=ix;
+ return shiftChord(list[ix].c,P.shift,useFlats(P.song.key,P.shift));
+}
+function chordSelectorHTML(){
+ var list=activeBarChords(),count=Math.min(3,list.length),ix=Math.max(0,Math.min(count-1,Number(S.diagChordIndex)||0));
+ S.diagChordIndex=ix;
+ if(count<=1)return '';
+ var html='<div class="lm-chord-select" aria-label="Selecionar cifra do compasso">';
+ for(var i=0;i<count;i++){
+  var name=shiftChord(list[i].c,P.shift,useFlats(P.song.key,P.shift));
+  html+='<button type="button" data-lm-chord="'+i+'" class="'+(ix===i?'on':'')+'">Cifra '+(i+1)+' · '+name+'</button>';
+ }
+ return html+'</div>';
+}
+function bindChordSelector(box){
+ box.querySelectorAll('[data-lm-chord]').forEach(function(b){
+  b.onclick=function(){
+   S.diagChordIndex=Number(b.getAttribute('data-lm-chord'));
+   saveSoon();
+   renderDiagram(currentChord(S.diagChordIndex));
+  };
+ });
 }
 function renderDiagram(chord){
  var box=$('#dg-box');if(!box)return;
@@ -285,9 +313,10 @@ function renderDiagram(chord){
   var inv=Number(S.diagInv)||0;
   var titles=['Fundamental','1ª inversão','2ª inversão'];
   var subtitles=['Fundamental no baixo','Terça no baixo','Quinta no baixo'];
-  box.innerHTML='<div class="cnm" style="font-size:32px;color:var(--chart)">'+shown+'</div>'+
+  box.innerHTML=chordSelectorHTML()+'<div class="cnm" style="font-size:32px;color:var(--chart)">'+shown+'</div>'+
    '<div class="lm-inversions">'+titles.map(function(t,i){return '<button type="button" data-lm-inv="'+i+'" class="'+(inv===i?'on':'')+'">'+t+'</button>';}).join('')+'</div>'+
    '<div class="lm-bass-diagram">'+bassSvg(chord,inv)+'</div><div class="lm-bass-caption">'+subtitles[inv]+' · tríade sem extensões</div>';
+  bindChordSelector(box);
   box.querySelectorAll('[data-lm-inv]').forEach(function(b){b.onclick=function(){S.diagInv=Number(b.getAttribute('data-lm-inv'));saveSoon();renderDiagram(LAST_CHORD);};});
   return;
  }
@@ -295,14 +324,15 @@ function renderDiagram(chord){
  var shapes=allShapes(chord,seven);
  if(!shapes.length){box.innerHTML='<div class="empty">Não foi encontrada uma posição válida para este acorde.</div>';return;}
  var title=seven?'Violão de 7 cordas · Dó grave':'Violão de 6 cordas';
- box.innerHTML='<div class="cnm" style="font-size:32px;color:var(--chart)">'+shown+'</div><div class="lm-db-note">'+title+' · deslize para comparar as posições</div>'+
+ box.innerHTML=chordSelectorHTML()+'<div class="cnm" style="font-size:32px;color:var(--chart)">'+shown+'</div><div class="lm-db-note">'+title+' · deslize para comparar as posições</div>'+
   '<div class="lm-shapes">'+shapes.map(function(sh,i){
    var meta=sh.source||'Posição calculada';
    if(sh.difficulty)meta+=' · dificuldade '+sh.difficulty+'/5';
    return '<div class="lm-shape-card"><div class="lm-shape-head"><span>Posição '+(i+1)+'</span><span class="lm-shape-meta">'+meta+'</span></div>'+svgFretShape(sh,seven)+'</div>';
   }).join('')+'</div>';
+ bindChordSelector(box);
 }
-window.drawDiag=function(chord){renderDiagram(chord);};
+window.drawDiag=function(chord){renderDiagram(currentChord());};
 window.pDiag=function(pin){
  pin.innerHTML='<div class="ptitle" style="font-size:22px">Diagramas de acordes</div><div class="rad">'+[
   ['guitar6','Violão 6 cordas'],['guitar7','Violão 7 cordas · Dó grave'],['bass','Contrabaixo 4 cordas'],['off','OFF']
