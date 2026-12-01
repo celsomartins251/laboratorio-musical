@@ -1,10 +1,7 @@
-/* Leitor MIDI do Laboratório Musical — extrai bateria/percussão e preserva as seções Yamaha. */
+/* Leitor MIDI completo do Laboratório Musical: preserva canais, partes e seções Yamaha. */
 (function(){
 'use strict';
-const drumMap={
- 17:'conga',18:'conga',19:'conga',20:'conga',21:'shaker',22:'shaker',23:'shaker',24:'conga',25:'conga',26:'conga',27:'conga',28:'conga',29:'conga',30:'conga',31:'conga',32:'conga',33:'conga',34:'conga',
- 35:'kick',36:'kick',37:'rim',38:'snare',39:'snare',40:'snare',41:'snare',42:'hh',43:'snare',44:'hhp',45:'snare',46:'hh',47:'snare',48:'snare',49:'ride',50:'snare',51:'ride',52:'ride',53:'ride',54:'shaker',55:'ride',56:'cowbell',57:'ride',58:'ride',59:'ride',60:'conga',61:'conga',62:'conga',63:'conga',64:'conga',65:'conga',66:'conga',67:'cowbell',68:'cowbell',69:'shaker',70:'shaker',71:'shaker',72:'shaker',73:'shaker',74:'shaker',75:'clave',76:'clave',77:'clave',78:'conga',79:'conga',80:'hhp',81:'hhp',82:'shaker',83:'shaker',84:'shaker',85:'shaker',86:'shaker',87:'shaker',88:'shaker',89:'shaker'
-};
+const drumMap={17:'conga',18:'conga',19:'conga',20:'conga',21:'shaker',22:'shaker',23:'shaker',24:'conga',25:'conga',26:'conga',27:'conga',28:'conga',29:'conga',30:'conga',31:'conga',32:'conga',33:'conga',34:'conga',35:'kick',36:'kick',37:'rim',38:'snare',39:'snare',40:'snare',41:'snare',42:'hh',43:'snare',44:'hhp',45:'snare',46:'hh',47:'snare',48:'snare',49:'ride',50:'snare',51:'ride',52:'ride',53:'ride',54:'shaker',55:'ride',56:'cowbell',57:'ride',58:'ride',59:'ride',60:'conga',61:'conga',62:'conga',63:'conga',64:'conga',65:'conga',66:'conga',67:'cowbell',68:'cowbell',69:'shaker',70:'shaker',71:'shaker',72:'shaker',73:'shaker',74:'shaker',75:'clave',76:'clave',77:'clave',78:'conga',79:'conga',80:'hhp',81:'hhp',82:'shaker',83:'shaker',84:'shaker',85:'shaker',86:'shaker',87:'shaker',88:'shaker',89:'shaker'};
 function parse(input,name){
  const u=input instanceof Uint8Array?input:new Uint8Array(input),v=new DataView(u.buffer,u.byteOffset,u.byteLength);
  const str=(o,n)=>String.fromCharCode(...u.subarray(o,o+n)),u32=o=>v.getUint32(o,false),u16=o=>v.getUint16(o,false);
@@ -16,7 +13,7 @@ function parse(input,name){
  const vl=end=>{let x=0,b=0,n=0;do{if(p>=end||n++>4)throw Error('Evento MIDI truncado.');b=u[p++];x=x*128+(b&127);}while(b&128);return x;};
  for(let ti=0;ti<nt&&p+8<=u.length;ti++){
   if(str(p,4)!=='MTrk')throw Error('Trilha MIDI inválida.');
-  const end=p+8+u32(p+4);p+=8;let tick=0,run=0,tname='',ev=[],active=new Map();
+  const end=p+8+u32(p+4);p+=8;let tick=0,run=0,tname='',ev=[],active=new Map(),programs={};
   while(p<end){
    tick+=vl(end);if(p>=end)break;let st=u[p];if(st<128){if(!run)throw Error('Status MIDI ausente.');st=run;}else p++;
    if(st===255){
@@ -26,14 +23,15 @@ function parse(input,name){
     if(typ===88&&len>=2){num=u[at];den=Math.pow(2,u[at+1]);}
     if(typ===6||typ===1){
      const label=String.fromCharCode(...u.subarray(at,at+len)).replace(/\0/g,'').trim().replace(/^fn:/i,'').trim();
-     if(/^(Main [A-D]|Fill In [A-D]{1,2}|Intro [A-C]|Ending [A-C])$/i.test(label))markers.push({tick,label});
+     if(/^(Main [A-D]|Fill In [A-D]{1,2}|Intro [A-C]|Ending [A-C]|SInt)$/i.test(label))markers.push({tick,label});
     }
     if(typ===47)break;continue;
    }
    if(st===240||st===247){run=0;p+=vl(end);continue;}
    const kind=st&240,ch=st&15;if(kind<128||kind>224)throw Error('Evento MIDI desconhecido.');run=st;
    const a=u[p++],b=(kind===192||kind===208)?0:u[p++];
-   if(kind===144&&b){const key=ch+':'+a,q=active.get(key)||[];q.push({tick,note:a,velocity:b,channel:ch});active.set(key,q);}
+   if(kind===192){programs[ch]=a;continue;}
+   if(kind===144&&b){const key=ch+':'+a,q=active.get(key)||[];q.push({tick,note:a,velocity:b,channel:ch,program:programs[ch]??0,track:ti});active.set(key,q);}
    else if(kind===128||(kind===144&&!b)){const q=active.get(ch+':'+a);if(q&&q.length){const on=q.shift();ev.push({...on,end:Math.max(tick,on.tick+1)});}}
   }
   for(const q of active.values())for(const on of q)ev.push({...on,end:on.tick+Math.round(ppq*.25)});
@@ -43,32 +41,34 @@ function parse(input,name){
  }
  const isYamaha=markers.length>0;
  if(!Number.isFinite(min))throw Error('O MIDI não contém notas.');
- const firstMain=markers.filter(m=>/^Main A$/i.test(m.label)).sort((a,b)=>a.tick-b.tick)[0];
- const origin=firstMain?firstMain.tick:min;
+ const origin=min;
  const beats=num*4/den,barTicks=ppq*beats;
  const count=Math.max(1,Math.ceil(Math.max(1,max-origin)/barTicks));
- const bars=Array.from({length:Math.min(512,count)},()=>[]);
+ const bars=Array.from({length:Math.min(1024,count)},()=>[]);
  for(const tr of tracks){
   if(!tr.events.length)continue;
-  const nm=(tr.name||'').toLowerCase(),avg=tr.events.reduce((s,e)=>s+e.note,0)/tr.events.length;
+  const nm=(tr.name||'').toLowerCase();
+  const byChannel={};tr.events.forEach(e=>{(byChannel[e.channel]||(byChannel[e.channel]=[])).push(e.note);});
   for(const e of tr.events){
-   const isDr=/drum|bateria|percuss|kit/.test(nm)||e.channel===9||(isYamaha&&(e.channel===8||e.channel===9));
-   const role=isDr?'drums':(/bass|baixo/.test(nm)||avg<46?'bass':'piano');
+   const avg=(byChannel[e.channel]||[]).reduce((a,b)=>a+b,0)/Math.max(1,(byChannel[e.channel]||[]).length);
+   const isDr=isYamaha?(e.channel===8||e.channel===9):(/drum|bateria|percuss|kit/.test(nm)||e.channel===9);
+   const isBass=isYamaha?e.channel===10:(/bass|baixo/.test(nm)||avg<46);
+   const role=isDr?'drums':(isBass?'bass':'piano');
    if(e.tick<origin)continue;
    const bi=Math.floor((e.tick-origin)/barTicks);if(bi>=bars.length)continue;
-   const rel=e.tick-origin,beat=(rel%barTicks)/ppq,len=Math.max(.08,Math.min(4,(e.end-e.tick)/ppq));
+   const rel=e.tick-origin,beat=(rel%barTicks)/ppq,len=Math.max(.04,Math.min(8,(e.end-e.tick)/ppq));
    if(role==='drums'){
     const inst=drumMap[e.note]||(e.note<35?'conga':'shaker');
-    bars[bi].push({role,inst,beat,len,velocity:e.velocity/127,note:e.note});
-   }else bars[bi].push({role,beat,len,velocity:e.velocity/127,note:e.note});
+    bars[bi].push({role,inst,beat,len,velocity:e.velocity/127,note:e.note,channel:e.channel,program:e.program,track:e.track});
+   }else bars[bi].push({role,beat,len,velocity:e.velocity/127,note:e.note,channel:e.channel,program:e.program,track:e.track});
   }
  }
  bars.forEach(b=>b.sort((a,c)=>a.beat-c.beat));
  while(bars.length>1&&!bars[bars.length-1].length)bars.pop();
- if(!bars.some(b=>b.length))throw Error('O MIDI não contém notas de bateria/percussão utilizáveis.');
+ if(!bars.some(b=>b.length))throw Error('O MIDI não contém eventos de notas utilizáveis.');
  const sections=[];const seen=new Set();
  markers.sort((a,b)=>a.tick-b.tick).forEach(m=>{const key=m.label.toLowerCase()+':'+m.tick;if(!seen.has(key)){seen.add(key);sections.push({name:m.label,tick:m.tick,bar:Math.max(0,Math.floor((m.tick-origin)/barTicks))});}});
- return{name:(name||'Levada MIDI').replace(/\.(mid|midi)$/i,''),bpm:Math.max(30,Math.min(300,Math.round(60000000/tempo))),beats,bars,sections,format:fmt,ppq,tracks:tracks.length,version:2};
+ return{name:(name||'Arranjo MIDI completo').replace(/\.(mid|midi)$/i,''),bpm:Math.max(30,Math.min(300,Math.round(60000000/tempo))),beats,bars,sections,format:fmt,ppq,tracks:tracks.length,channels:[...new Set(tracks.flatMap(t=>t.events.map(e=>e.channel)))],version:3};
 }
 window.LMMidiReader={parse};
 })();
