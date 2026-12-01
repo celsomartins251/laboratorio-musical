@@ -68,7 +68,7 @@ function parse(input,name){
  if(!bars.some(b=>b.length))throw Error('O MIDI não contém eventos de notas utilizáveis.');
  const sections=[];const seen=new Set();
  markers.sort((a,b)=>a.tick-b.tick).forEach(m=>{const key=m.label.toLowerCase()+':'+m.tick;if(!seen.has(key)){seen.add(key);sections.push({name:m.label,tick:m.tick,bar:Math.max(0,Math.floor((m.tick-origin)/barTicks))});}});
- return{name:(name||'Arranjo MIDI completo').replace(/\.(mid|midi)$/i,''),bpm:Math.max(30,Math.min(300,Math.round(60000000/tempo))),beats,bars,sections,format:fmt,ppq,tracks:tracks.length,channels:[...new Set(tracks.flatMap(t=>t.events.map(e=>e.channel)))],version:4};
+ return{name:(name||'Arranjo MIDI completo').replace(/\.(mid|midi)$/i,''),bpm:Math.max(30,Math.min(300,Math.round(60000000/tempo))),beats,bars,sections,format:fmt,ppq,tracks:tracks.length,channels:[...new Set(tracks.flatMap(t=>t.events.map(e=>e.channel)))],version:5};
 }
 window.LMMidiReader={parse};
 })();
