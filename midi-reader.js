@@ -13,7 +13,7 @@ function parse(input,name){
  if(fmt>1)throw Error('MIDI tipo 2 não é suportado.');
  if(div&0x8000)throw Error('Divisão SMPTE não suportada.');
  const ppq=div||480;let p=8+hs,tempo=500000,num=4,den=4,max=0,min=Infinity;const tracks=[],markers=[];
- const vl=end=>{let x=0,b=0,n=0;do{if(p>=end||n++>4)throw Error('Evento MIDI truncado.');b=u[p++];x=(x<<7)|(b&127);}while(b&128);return x;};
+ const vl=end=>{let x=0,b=0,n=0;do{if(p>=end||n++>4)throw Error('Evento MIDI truncado.');b=u[p++];x=x*128+(b&127);}while(b&128);return x;};
  for(let ti=0;ti<nt&&p+8<=u.length;ti++){
   if(str(p,4)!=='MTrk')throw Error('Trilha MIDI inválida.');
   const end=p+8+u32(p+4);p+=8;let tick=0,run=0,tname='',ev=[],active=new Map();
