@@ -5,7 +5,7 @@
 'use strict';
 var DB_URL='https://openguitarchords.com/data/chords.json';
 var CACHE_KEY='lm.open-guitar-chords.v1';
-var DB=null, DB_PROMISE=null, LAST_CHORD=null;
+var DB=null, DB_PROMISE=null, LAST_CHORD=null, SHAPE_CACHE={};
 var TUN6=[40,45,50,55,59,64];
 var TUN7=[36,40,45,50,55,59,64];
 var TUN_BASS=[28,33,38,43];
@@ -70,7 +70,7 @@ function loadDb(){
  }).then(function(data){
   var rows=Array.isArray(data)?data:(Array.isArray(data.chords)?data.chords:Object.values(data.chords||{}));
   if(!rows.length)throw new Error('Banco vazio');
-  DB=rows;
+  DB=rows;SHAPE_CACHE={};
   try{localStorage.setItem(CACHE_KEY,JSON.stringify({saved:Date.now(),chords:rows}));}catch(e){}
   return DB;
  }).catch(function(){
@@ -164,14 +164,18 @@ function generatedShapes(chord,seven){
  return found.slice(0,3);
 }
 function allShapes(chord,seven){
+ var cacheKey=(seven?'7|':'6|')+chord;if(SHAPE_CACHE[cacheKey])return SHAPE_CACHE[cacheKey];
  var p=parseChord(chord);
  var source=sourceShapes(chord),out=[];
  if(!seven)out=source.slice();
  else{
   source.forEach(function(s){
-   var bassPc=p.bass!=null?p.bass:p.root;
-   var lowFret=mod12(bassPc);
-   out.push({frets:[lowFret].concat(s.frets),fingers:[0].concat(s.fingers||[]),barres:s.barres||[],baseFret:Math.min(s.baseFret||1,lowFret>0?lowFret:1),difficulty:s.difficulty,source:s.source+' • 7 cordas'});
+   var bassPc=p.bass!=null?p.bass:p.root,lowFret=mod12(bassPc),positive=s.frets.filter(function(f){return f>0;});
+   var min=positive.length?Math.min.apply(null,positive):1,max=positive.length?Math.max.apply(null,positive):1;
+   var newMin=lowFret>0?Math.min(min,lowFret):min;
+   var useLow=(lowFret===0&&max<=5)||(lowFret>0&&max-newMin<=4);
+   var base=useLow?(newMin<=1?1:newMin):(s.baseFret||1);
+   out.push({frets:[useLow?lowFret:-1].concat(s.frets),fingers:[0].concat(s.fingers||[]),barres:s.barres||[],baseFret:base,difficulty:s.difficulty,source:s.source+' • 7 cordas'});
   });
  }
  if(out.length<3){
@@ -188,7 +192,7 @@ function allShapes(chord,seven){
    out.push({frets:f,fingers:[],barres:[],baseFret:1,source:'Posição calculada'});
   }
  }
- return out.slice(0,3);
+ SHAPE_CACHE[cacheKey]=out.slice(0,3);return SHAPE_CACHE[cacheKey];
 }
 function svgFretShape(shape,seven){
  var frets=shape.frets,ns=frets.length,W=seven?250:226,H=218,x0=26,x1=W-22,y0=43,fh=30;
