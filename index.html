@@ -2152,7 +2152,7 @@ function openEditor(id,fromPlayer){
 }
 const edBeats=i=>beatsOfSig(sigAt(E.song,i));
 function snap(){E.undo.push(JSON.stringify({bars:E.song.bars,sig:E.song.sig}));if(E.undo.length>60)E.undo.shift();E.dirty=true;}
-function edPickCopyBar(i){if(E.copyStart==null){E.copyStart=i;edRender();toast('Agora toque no último compasso do trecho',1600);return;}const a=Math.min(E.copyStart,i),z=Math.max(E.copyStart,i);E.copyBuffer=JSON.parse(JSON.stringify(E.song.bars.slice(a,z+1)));E.copyBuffer.forEach(b=>delete b.fin);E.copyMode=false;E.copyStart=null;edRender();toast(E.copyBuffer.length+' compasso(s) copiado(s)',1500);}
+function edPickCopyBar(i){if(E.copyStart==null){E.copyStart=i;edRender();toast('Agora toque no último compasso do trecho',1600);return;}const a=Math.min(E.copyStart,i),z=Math.max(E.copyStart,i);E.copyBuffer=JSON.parse(JSON.stringify(E.song.bars.slice(a,z+1)));E.copyBuffer.forEach(b=>delete b.fin);E.copyMode=false;E.copyStart=null;E.sel=z;edRender();toast(E.copyBuffer.length+' compasso(s) copiado(s)',1500);}
 function edStartCopy(){edCommitInput();E.copyMode=true;E.copyStart=null;toast('Toque no primeiro e no último compasso do trecho',2200);}
 function edPaste(){edCommitInput();if(!E.copyBuffer.length){toast('Copie um compasso ou trecho primeiro');return;}snap();const bars=E.song.bars,at=E.sel+1,wasFin=bars.length&&bars[bars.length-1].fin;if(wasFin)delete bars[bars.length-1].fin;const add=JSON.parse(JSON.stringify(E.copyBuffer));add.forEach(b=>delete b.fin);bars.splice(at,0,...add);if(wasFin)bars[bars.length-1].fin=true;E.sel=at;edRender();toast(add.length+' compasso(s) colado(s)',1300);}
 function edClearChord(){edCommitInput();const b=E.song.bars[E.sel];if(!b)return;snap();b.ch=[];b.rep=false;inpSnap=-1;edRender();toast('Acordes do compasso apagados',1200);}
@@ -2218,7 +2218,7 @@ function edInput(){
     const cls='bar'+(b.open?' open':'')+(b.close?' close':'')+(b.fin?' fin':'')+' sel';}
   E.dirty=true;
 }
-function edCommitInput(){const inp=$('#ed-in');const b=E.song&&E.song.bars[E.sel];if(inp&&b){const r=textToChords(inp.value,edBeats(E.sel));b.ch=r.ch;b.rep=r.rep;}inpSnap=-1;}
+function edCommitInput(){const inp=$('#ed-in');const b=E.song&&E.song.bars[E.sel];if(inp&&b){const r=textToChords(inp.value,edBeats(E.sel));b.ch=r.ch;b.rep=r.rep;E.dirty=true;}inpSnap=-1;}
 function edNext(){edCommitInput();if(E.sel>=E.song.bars.length-1)edAddBar(E.song.bars.length);else{E.sel++;edRender();}}
 function edAddBar(at){
   snap();const bars=E.song.bars;const wasFin=bars.length&&bars[bars.length-1].fin&&at>=bars.length;
