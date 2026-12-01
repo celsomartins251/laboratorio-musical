@@ -1368,6 +1368,8 @@ function midiPlaybackBar(st,song,bi){
   if(!st.midi||!st.midiBars||!st.midiBars.length)return 0;
   const ranges=midiSectionRanges(st),p=Pl.midiPlay||(Pl.midiPlay={style:st.id,active:'A',mode:'main',offset:0,fill:null});
   if(p.style!==st.id){Pl.midiPlay={style:st.id,active:'A',mode:'main',offset:0,fill:null};return midiPlaybackBar(st,song,bi);}
+  if(Pl.beat!==0&&Number.isInteger(p.currentBar))return p.currentBar;
+  const pick=idx=>{p.currentBar=Math.max(0,Math.min(st.midiBars.length-1,idx|0));return p.currentBar;};
   const bar=song.bars[bi]||{},nextBi=Pl.seq[Pl.pos+1],nextBar=nextBi==null?null:song.bars[nextBi],prevBi=Pl.pos>0?Pl.seq[Pl.pos-1]:null,prevBar=prevBi==null?null:song.bars[prevBi];
   if(!p.started){
     const firstSection=(song.bars||[]).find(x=>x.sec);
@@ -1379,12 +1381,11 @@ function midiPlaybackBar(st,song,bi){
   if(p.fill){
     const idx=p.fill.start+p.fill.offset++;
     if(p.fill.start+p.fill.offset>=p.fill.end){p.active=p.fill.target;p.mode='main';p.offset=0;p.fill=null;}
-    return Math.min(st.midiBars.length-1,idx);
+    return pick(idx);
   }
   const rightDouble=bar.rb==='d';
   const leftDouble=bar.lb==='d'&&!(prevBar&&prevBar.rb==='d');
-  const doubleBoundary=rightDouble||leftDouble;
-  if(doubleBoundary){
+  if(rightDouble||leftDouble){
     let target=p.active;
     const targetBar=rightDouble?nextBar:bar;
     if(targetBar&&/^[A-D]$/.test(targetBar.sec||''))target=targetBar.sec;
@@ -1395,22 +1396,20 @@ function midiPlaybackBar(st,song,bi){
       if(fill){
         p.fill={start:fill.start,end:fill.end,offset:1,target};
         if(fill.end-fill.start<=1){p.active=target;p.mode='main';p.offset=0;p.fill=null;}
-        return fill.start;
+        return pick(fill.start);
       }
       p.active=target;p.mode='main';p.offset=0;
     }
   }
   if(p.mode==='intro'){
     const intro=midiSectionRange(st,'Intro A')||midiSectionRange(st,'Intro B')||midiSectionRange(st,'Intro C');
-    if(intro){const idx=intro.start+(p.offset++%(intro.end-intro.start));return idx;}
+    if(intro)return pick(intro.start+(p.offset++%(intro.end-intro.start)));
     p.mode='main';p.offset=0;
   }
   const main=midiSectionRange(st,'Main '+p.active);
-  if(main)return main.start+(p.offset++%(main.end-main.start));
-  return Pl.pos%st.midiBars.length;
+  if(main)return pick(main.start+(p.offset++%(main.end-main.start)));
+  return pick(Pl.pos%st.midiBars.length);
 }
-
-
 function startPlayback(song,startBar){
   auInit();Au.ctx.resume();
   let seq=expand(song);if(!seq.length)return false;
