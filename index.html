@@ -689,7 +689,7 @@ function expand(song){
     out.push(i);
     if(jump&&mode==='fine'&&b.f)break;
     if(jump&&mode==='coda'&&b.q==='to'){const d=find(x=>x.q==='cd');if(d>=0){i=d;mode=null;fromJump=true;continue;}}
-    if(b.close&&!jump){if(pass<2){pass++;i=repStart;fromJump=true;continue;}else pass=1;}
+    if(b.close&&!jump){const total=Math.max(2,Math.min(4,Number(b.times)||2));if(pass<total){pass++;i=repStart;fromJump=true;continue;}else pass=1;}
     if(b.dc&&!jump){jump=true;mode=b.al||null;pass=2;fromJump=true;i=b.dc==='dc'?0:Math.max(0,find(x=>x.s));continue;}
     i++;
   }
@@ -2231,13 +2231,14 @@ function marksSheet(){
    '<div class="fr"><label>Casa</label><select id="mk-n">'+opt([['','—'],[1,'1ª casa'],[2,'2ª casa'],[3,'3ª casa']],b.n)+'</select></div>'+
    '<div class="fr"><label>Salto</label><select id="mk-dc">'+opt([['','—'],['dc','D.C. (Da Capo)'],['ds','D.S. (Dal Segno)']],b.dc)+'</select></div>'+
    '<div class="fr"><label>… até</label><select id="mk-al">'+opt([['','o fim'],['coda','al Coda'],['fine','al Fine']],b.al)+'</select></div>'+
-   '<div class="fr"><label>Texto</label><input type="text" id="mk-t" value="'+esc(b.t||'')+'" maxlength="28"></div></div>'+
+   '<div class="fr"><label>Texto</label><input type="text" id="mk-t" value="'+esc(b.t||'')+'" maxlength="28"></div>'+
+   '<div class="fr"><label>Ritornelo</label><select id="mk-times">'+opt([[2,'2 vezes'],[3,'3 vezes'],[4,'4 vezes']],b.times||2)+'</select></div></div>'+
    [['open','Início de ritornelo ‖:'],['close','Fim de ritornelo :‖'],['s','Segno (S)'],['to','To Coda (ir para a coda)'],['cd','Coda (destino)'],['f','Fine'],['fin','Compasso final']].map(x=>{const on=x[0]==='to'?b.q==='to':x[0]==='cd'?b.q==='cd':!!b[x[0]];return'<label class="chk"><input type="checkbox" data-m="'+x[0]+'"'+(on?' checked':'')+'><span>'+x[1]+'</span></label>';}).join('')+
    '<div class="acts"><button class="btn g" id="mk-no">Cancelar</button><button class="btn" id="mk-ok">Aplicar</button></div>',sh=>{
     $('#mk-no',sh).onclick=closeSheet;
     $('#mk-ok',sh).onclick=()=>{snap();
       const set=(k,v)=>{if(v===''||v===false||v==null)delete b[k];else b[k]=v;};
-      set('sec',$('#mk-sec',sh).value);set('n',+$('#mk-n',sh).value||'');set('dc',$('#mk-dc',sh).value);set('al',$('#mk-al',sh).value);set('t',$('#mk-t',sh).value.trim());
+      set('sec',$('#mk-sec',sh).value);set('n',+$('#mk-n',sh).value||'');set('dc',$('#mk-dc',sh).value);set('al',$('#mk-al',sh).value);set('t',$('#mk-t',sh).value.trim());set('times',+$('#mk-times',sh).value===2?'':+$('#mk-times',sh).value);
       const g=k=>$('[data-m='+k+']',sh).checked;
       set('open',g('open'));set('close',g('close'));set('s',g('s'));set('f',g('f'));
       if(g('to'))b.q='to';else if(g('cd'))b.q='cd';else delete b.q;
@@ -2253,7 +2254,7 @@ function edMeta(){
   $('#m-b').onchange=e=>{s.bpm=clamp(+e.target.value||120,30,300);e.target.value=s.bpm;E.dirty=true;};
 }
 $('#e-meta').onclick=()=>{E.metaOpen=!E.metaOpen;const b=$('#e-metabox');b.classList.toggle('hidden',!E.metaOpen);if(E.metaOpen)edMeta();};
-$('#e-help').onclick=()=>sheet('<h3>Editor de cifras</h3><div class="bd"><p>Toque num compasso e digite os acordes separados por espaço: <b>D-7 G7</b> (dois acordes no compasso). Use <b>%</b> para repetir o compasso anterior. Para acorde em tempo específico use pontos: <b>C . . G7</b>.</p><p>Símbolos: <b>−</b> menor, <b>Δ</b> maior 7, <b>ø</b> meio-diminuto, <b>o</b> diminuto, <b>sus, add, alt</b>, barra <b>/</b> para baixo trocado.</p><p><b>S</b>: marcas (ritornelo, casas, segno, coda, D.C./D.S., texto). <b>A</b>: troca a letra da seção. <b>{ }</b>: ritornelo. <b>1.</b>: casa 1/2/3. <b>+</b> insere compasso, lixeira exclui. <b>ABC</b> liga o teclado do aparelho.</p></div>');
+$('#e-help').onclick=()=>sheet('<h3>Editor de cifras</h3><div class="bd"><p>Toque num compasso e digite os acordes separados por espaço: <b>D-7 G7</b> (dois acordes no compasso). Use <b>%</b> para repetir o compasso anterior. Para acorde em tempo específico use pontos: <b>C . . G7</b>.</p><p>Símbolos: <b>−</b> menor, <b>Δ</b> maior 7, <b>ø</b> meio-diminuto, <b>o</b> diminuto, <b>sus, add, alt</b>, barra <b>/</b> para baixo trocado.</p><p><b>S</b>: marcas (ritornelo, casas, segno, coda, D.C./D.S., texto). No fim do ritornelo, escolha se ele deve tocar 2, 3 ou 4 vezes. <b>A</b>: troca a letra da seção. <b>{ }</b>: ritornelo. <b>1.</b>: casa 1/2/3. <b>+</b> insere compasso, lixeira exclui. <b>ABC</b> liga o teclado do aparelho.</p></div>');
 function edSave(){
   const s=E.song;if(!s.bars.length){toast('Cifra vazia');return;}
   s.bars.forEach(b=>{if(!b.rep&&!b.ch.length){}});
