@@ -783,6 +783,16 @@ const STYLES=[
    dr:[...ev('hh',[0,.5,1,1.5,2,2.5,3,3.5],.32),...ev('rim',[3],.5),...ev('kick',[0,1.5],.45)],
    lh:[[0,.5]],rh:[[.5,1.5],[3,1]],
    bs:[[0,1.46,'r'],[1.5,.5,'r']]}]}},
+ {id:'forroPiseiro',g:'Ritmos Brasileiros',n:'Forró / Piseiro · Piano',bpm:116,sw:.5,piano:'piano',bass:'electric',kit:'kit',bk:'piseiro',
+  d4:[...ev('kick',[1,1.5,3,3.5],.78),...ev('snare',[0,.75,2,2.75],.62),...ev('hhp',[0,.25,1,1.25,2,2.25,3,3.25],.42),...ev('hh',[.5,1.5,2.5,3.5],.28),...ev('conga',[.75,2.75],.34),...ev('conga',[1.5,1.75,3.5,3.75],.42),...ev('shaker',[0,.25,.75,1.25,1.5,1.75,2,2.5,2.75,3,3.5,3.75],.2)],
+  d3:[...ev('kick',[1,1.5],.78),...ev('snare',[0,.75],.62),...ev('hhp',[0,.25,1,1.25,2,2.25],.42),...ev('hh',[.5,1.5,2.5],.28),...ev('conga',[.75,2.75],.34)],
+  c4:[[[0,.72],[1.5,.42],[2.5,.42],[3.5,.38]],[[0,.62],[1,.32],[2,.62],[3,.32]],[[.5,.38],[1.5,.42],[2.5,.38],[3.5,.42]]],
+  c3:[[[0,.8],[1.5,.42],[2.5,.42]],[[0,.65],[1,.35],[2,.65]]]},
+ {id:'forroSanfona',g:'Ritmos Brasileiros',n:'Forró / Piseiro · Sanfona',bpm:116,sw:.5,piano:'accordion',bass:'electric',kit:'kit',bk:'piseiro',
+  d4:[...ev('kick',[1,1.5,3,3.5],.78),...ev('snare',[0,.75,2,2.75],.62),...ev('hhp',[0,.25,1,1.25,2,2.25,3,3.25],.42),...ev('hh',[.5,1.5,2.5,3.5],.28),...ev('conga',[.75,2.75,1.5,1.75,3.5,3.75],.34),...ev('shaker',[0,.25,.75,1.25,1.5,1.75,2,2.5,2.75,3,3.5,3.75],.2)],
+  d3:[...ev('kick',[1,1.5],.78),...ev('snare',[0,.75],.62),...ev('hhp',[0,.25,1,1.25,2,2.25],.42),...ev('hh',[.5,1.5,2.5],.28),...ev('conga',[.75,2.75],.34)],
+  c4:[[[0,.78],[1.5,.46],[2.5,.46],[3.5,.42]],[[0,.68],[1,.36],[2,.68],[3,.36]]],
+  c3:[[[0,.82],[1.5,.45],[2.5,.45]],[[0,.7],[1,.38],[2,.7]]]},
  {id:'latin',g:'Latin',n:'Latin',bpm:180,sw:.5,piano:'piano',bass:'acoustic',kit:'kit',bk:'latin',
   d4:[...ev('hh',[0,1,2,3],.4),...ev('clave',[0,1.5,3],.4),...ev('conga',[1,2.5,3,3.5],.35),...ev('kick',[0,2],.3),...ev('cowbell',[0,1,2,3],.14)],
   d3:[...ev('hh',[0,1,2],.4),...ev('clave',[0,1.5],.4),...ev('conga',[1,2],.35),...ev('kick',[0],.3)],
@@ -900,6 +910,14 @@ function bassEvents(bk,c){
     const ta=nearestPc(nxRoot,prev,28,50);const A=Math.abs(a-ta)===1?a:ta+1,Bm=Math.abs(b-ta)===1?b:ta-1;return Math.abs(A-prev)<=Math.abs(Bm-prev)?(rnd()<.75?A:Bm):(rnd()<.75?Bm:A);};
   const v=.8+rnd()*.15;
   switch(bk){
+   case'piseiro':{
+     const fifth=nearestPc(fifthPc,r,r-7,r+7),oct=nearestPc(rt,r+12,31,48);
+     if(k===0)return[{off:0,m:r,len:.72,v}];
+     if(k===1)return[{off:.5,m:fifth,len:.38,v:v-.12}];
+     if(k===2)return[{off:0,m:r,len:.62,v:v-.04},{off:.5,m:oct,len:.34,v:v-.14}];
+     if(k===3){const a=changeNext&&nxRoot!=null?approach():null;return[{off:0,m:fifth,len:.42,v:v-.08},{off:.5,m:a??r,len:.34,v:v-.14}];}
+     return[];
+    }
    case'walk':{
      const last=changeNext&&nxRoot!=null&&mod12(nxRoot)!==mod12(rt);
      if(seg===0)return[{off:0,m:r,len:.95,v}];
@@ -981,6 +999,15 @@ function pianoNote(m,t,dur,vel,timbre){
     lp.frequency.value=3200;dec=Math.max(.4,Math.min(2.8,dur*1.6+.4));end=t+dec+.05;
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vel*.22,t+.006);g.gain.exponentialRampToValueAtTime(0.0008,t+dec);
     tone('sine',f,t,end,g,1);tone('sine',f*2,t,t+Math.min(dec,.5)+.05,g,.28);tone('sine',f*14,t,t+.06,g,.05);
+  }else if(timbre==='accordion'){
+    /* Timbre de palheta livre aproximado para sanfona; usa o motor local sem dependência externa. */
+    lp.frequency.setValueAtTime(4200,t);lp.frequency.exponentialRampToValueAtTime(2100,t+.18);
+    dec=Math.max(.28,Math.min(1.6,dur*1.15+.18));end=t+dec+.04;
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vel*.17,t+.025);
+    g.gain.setValueAtTime(vel*.15,t+Math.max(.08,dec*.55));
+    g.gain.exponentialRampToValueAtTime(.0008,t+dec);
+    tone('sawtooth',f,t,end,g,.62,-4);tone('sawtooth',f,t,end,g,.52,4);
+    tone('square',f*2,t,end,g,.12);tone('triangle',f*3,t,end,g,.08);
   }else if(timbre==='guitar'){
     lp.frequency.setValueAtTime(2600,t);lp.frequency.exponentialRampToValueAtTime(700,t+.35);dec=Math.max(.2,Math.min(1.1,dur*1.2+.15));end=t+dec+.05;
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vel*.18,t+.003);g.gain.exponentialRampToValueAtTime(0.0008,t+dec);
