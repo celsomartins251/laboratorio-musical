@@ -2143,25 +2143,25 @@ $('#p-share').onclick=()=>{
 $('#p-edit').onclick=()=>{stopAudioUI();openEditor(P.song.id,true);};
 'use strict';
 /* ======================= EDITOR ======================= */
-const E={song:null,id:null,sel:0,undo:[],dirty:false,fromPlayer:false,metaOpen:false,native:true,copyBuffer:[],copyMode:false,copyStart:null};
+const E={song:null,id:null,sel:0,undo:[],dirty:false,fromPlayer:false,metaOpen:false,native:true,copyBuffer:[],copyMode:false,copyStart:null,multiSelect:false,selectedBars:[]};
 function openEditor(id,fromPlayer){
-  stopAudioUI();E.id=id;E.fromPlayer=!!fromPlayer;E.undo=[];E.dirty=false;E.sel=0;E.metaOpen=false;E.copyBuffer=[];E.copyMode=false;E.copyStart=null;E.native=true;
+  stopAudioUI();E.id=id;E.fromPlayer=!!fromPlayer;E.undo=[];E.dirty=false;E.sel=0;E.metaOpen=false;E.copyBuffer=[];E.copyMode=false;E.copyStart=null;E.multiSelect=false;E.selectedBars=[];E.native=true;
   if(id){E.song=JSON.parse(JSON.stringify(songById(id)));}
   else{E.song={title:'Nova música',composer:'',style:'swing',key:'C',bpm:120,reps:3,sig:[4,4],bars:[{ch:[{c:'C^7',b:0}],rep:false},{ch:[],rep:true},{ch:[{c:'D-7',b:0},{c:'G7',b:2}],rep:false},{ch:[{c:'C^7',b:0}],rep:false,fin:true}]};E.dirty=true;}
   $('#e-metabox').classList.add('hidden');show('editor');edRender();
 }
 const edBeats=i=>beatsOfSig(sigAt(E.song,i));
 function snap(){E.undo.push(JSON.stringify({bars:E.song.bars,sig:E.song.sig}));if(E.undo.length>60)E.undo.shift();E.dirty=true;}
-function edPickCopyBar(i){if(E.copyStart==null){E.copyStart=i;edRender();toast('Agora toque no último compasso do trecho',1600);return;}const a=Math.min(E.copyStart,i),z=Math.max(E.copyStart,i);E.copyBuffer=JSON.parse(JSON.stringify(E.song.bars.slice(a,z+1)));E.copyBuffer.forEach(b=>delete b.fin);E.copyMode=false;E.copyStart=null;E.sel=z;edRender();toast(E.copyBuffer.length+' compasso(s) copiado(s)',1500);}
-function edStartCopy(){edCommitInput();E.copyMode=true;E.copyStart=null;toast('Toque no primeiro e no último compasso do trecho',2200);}
-function edPaste(){edCommitInput();if(!E.copyBuffer.length){toast('Copie um compasso ou trecho primeiro');return;}snap();const bars=E.song.bars,at=E.sel+1,wasFin=bars.length&&bars[bars.length-1].fin;if(wasFin)delete bars[bars.length-1].fin;const add=JSON.parse(JSON.stringify(E.copyBuffer));add.forEach(b=>delete b.fin);bars.splice(at,0,...add);if(wasFin)bars[bars.length-1].fin=true;E.sel=at;edRender();toast(add.length+' compasso(s) colado(s)',1300);}
+function edToggleBar(i){if(!E.selectedBars.includes(i))E.selectedBars.push(i);else E.selectedBars=E.selectedBars.filter(x=>x!==i);E.selectedBars.sort((a,b)=>a-b);E.sel=i;edRender();}
+function edCopySelection(){edCommitInput();const ids=E.selectedBars.slice().sort((a,b)=>a-b);if(!ids.length){toast('Ative CTRL e selecione os compassos');return;}E.copyBuffer=ids.map(i=>JSON.parse(JSON.stringify(E.song.bars[i])));E.copyBuffer.forEach(b=>delete b.fin);toast(E.copyBuffer.length+' compasso(s) copiado(s) · Ctrl+C',1500);}
+function edPaste(){edCommitInput();if(!E.copyBuffer.length){toast('Copie os compassos primeiro · Ctrl+C');return;}snap();const bars=E.song.bars,ids=E.selectedBars.slice().sort((a,b)=>a-b),at=ids.length?ids[0]:E.sel+1,count=ids.length,wasFin=bars.length&&bars[bars.length-1].fin;if(wasFin)delete bars[bars.length-1].fin;const add=JSON.parse(JSON.stringify(E.copyBuffer));add.forEach(b=>delete b.fin);if(count)bars.splice(at,count,...add);else bars.splice(at,0,...add);if(wasFin)bars[bars.length-1].fin=true;E.sel=Math.min(at+add.length-1,bars.length-1);E.selectedBars=[];E.multiSelect=false;edRender();toast(add.length+' compasso(s) colado(s)'+(count?' · trecho substituído':' · inserido'),1500);}
 function edClearChord(){edCommitInput();const b=E.song.bars[E.sel];if(!b)return;snap();b.ch=[];b.rep=false;inpSnap=-1;edRender();toast('Acordes do compasso apagados',1200);}
 function edRender(keepInput){
   const s=E.song;if(E.sel>=s.bars.length)E.sel=Math.max(0,s.bars.length-1);
   $('#edchart').innerHTML='<div id="edc" data-font="'+S.font+'" class="chartbox '+(S.hiMarks?'':'nohi')+'" style="padding-bottom:20px">'+chartHTML(s,{sel:E.sel,edit:true})+'</div>';
-  $$('#edchart .bar').forEach(el=>el.onclick=e=>{if(e.target.closest('[data-text]'))return;if(el.dataset.add){edAddBar(s.bars.length);return;}const i=+el.dataset.i;if(E.copyMode){edPickCopyBar(i);return;}edCommitInput();E.sel=i;edRender();});
+  $$('#edchart .bar').forEach(el=>el.onclick=e=>{if(e.target.closest('[data-text]'))return;if(el.dataset.add){edAddBar(s.bars.length);return;}const i=+el.dataset.i;if(E.copyMode){edPickCopyBar(i);return;}if(E.multiSelect||e.ctrlKey||e.metaKey){edCommitInput();edToggleBar(i);return;}E.selectedBars=[];edCommitInput();E.sel=i;edRender();});
   fitChart($('#edc'));const sel=$('#edchart .bar.sel');if(sel&&!keepInput)sel.scrollIntoView({block:'nearest'});
-  if(E.copyMode&&E.copyStart!=null){const mark=$('#edchart .bar[data-i="'+E.copyStart+'"]');if(mark)mark.classList.add('copy-pick');}
+  E.selectedBars.forEach(i=>{const mark=$('#edchart .bar[data-i="'+i+'"]');if(mark)mark.classList.add('copy-pick');});
   if(!keepInput)edPad();
 }
 let edTextDrag=null;
@@ -2202,7 +2202,7 @@ function edPad(){
   const row2=['1','2','3','5','6','7','9','o','ø','Δ'].map((t,i)=>k(t,'',['i:1','i:2','i:3','i:5','i:6','i:7','i:9','i:o','i:h','i:^'][i])).join('');
   const row3='<button class="dk" data-k="undo">'+ic('undo')+'</button><button class="dk" data-k="sig" style="font-size:15px;line-height:1">'+s.sig[0]+'<br>'+s.sig[1]+'</button><button class="dk" data-k="i:%">%</button><button class="dk" data-k="i:N.C." style="font-size:13px">N.C.</button><button class="w" data-k="i:sus">sus</button><button class="w" data-k="i:add">add</button><button class="w" data-k="i:alt">alt</button><button data-k="i:+">+</button><button data-k="i:/">/</button><button class="dk" data-k="bk">'+ic('bksp')+'</button>';
   const row4='<button class="dk" data-k="marks">S</button><button class="dk" data-k="text">TXT</button><button class="dk" data-k="sec">A</button><button class="dk bb" data-k="bl" title="Barra à esquerda do compasso">'+barSvg('l',barState(b,'l'))+'</button><button class="dk bb" data-k="br" title="Barra à direita do compasso">'+barSvg('r',barState(b,'r'))+'</button><button class="dk" data-k="end">1.</button><button class="dk" data-k="ins">'+ic('add')+'</button><button class="dk" data-k="del">'+ic('del')+'</button><button class="dk" data-k="prev">'+ic('prev')+'</button><button class="nx" data-k="next">Próx.</button>';
-  $('#edpad').innerHTML='<div class="edin"><div class="fld"><span>ACORDE · COMPASSO '+(E.sel+1)+'</span><input type="text" id="ed-in" autocomplete="off" autocapitalize="off" spellcheck="false" '+(E.native?'':'inputmode="none"')+' value="'+esc(chordsToText(b,edBeats(E.sel)))+'"></div><button class="ib" data-k="abc" style="width:auto;font-weight:800;font-size:15px;padding:0 6px">ABC</button></div><div class="pad">'+row1+'</div><div class="pad">'+row2+'</div><div class="pad">'+row3+'</div><div class="pad">'+row4+'</div><div class="pad edit-tools"><button class="dk" data-k="copy">COPIAR TRECHO</button><button class="dk" data-k="paste">COLAR</button><button class="dk" data-k="clear">LIMPAR ACORDE</button></div>';
+  $('#edpad').innerHTML='<div class="edin"><div class="fld"><span>ACORDE · COMPASSO '+(E.sel+1)+'</span><input type="text" id="ed-in" autocomplete="off" autocapitalize="off" spellcheck="false" '+(E.native?'':'inputmode="none"')+' value="'+esc(chordsToText(b,edBeats(E.sel)))+'"></div><button class="ib" data-k="abc" style="width:auto;font-weight:800;font-size:15px;padding:0 6px">ABC</button></div><div class="pad">'+row1+'</div><div class="pad">'+row2+'</div><div class="pad">'+row3+'</div><div class="pad">'+row4+'</div><div class="pad edit-tools"><button class="dk" data-k="ctrl" style="'+(E.multiSelect?'border-color:var(--ac);color:var(--ac)':'')+'">CTRL '+(E.multiSelect?'ATIVO':'')+'</button><button class="dk" data-k="copy">COPIAR · Ctrl+C</button><button class="dk" data-k="paste">COLAR · Ctrl+V</button><button class="dk" data-k="clear">LIMPAR ACORDE</button></div>';
   const inp=$('#ed-in');inp.oninput=edInput;inp.onkeydown=e=>{if(e.key==='Enter'){edNext();}};
   $$('#edpad [data-k]').forEach(el=>el.onclick=()=>edKey(el.dataset.k));
 }
@@ -2248,7 +2248,8 @@ function edKey(k){
     menu('Fórmula de compasso (a partir deste compasso)',opts.map(o=>({t:o[0]+'/'+o[1],fn:()=>{snap();if(E.sel===0)s.sig=o;else b.sig=o;edRender();}})));return;}
   if(k==='marks'){marksSheet();return;}
   if(k==='text'){textSheet();return;}
-  if(k==='copy'){edStartCopy();return;}
+  if(k==='ctrl'){E.multiSelect=!E.multiSelect;if(!E.multiSelect)E.selectedBars=[];edRender();toast(E.multiSelect?'CTRL ativo: toque nos compassos':'Seleção encerrada',1200);return;}
+  if(k==='copy'){edCopySelection();return;}
   if(k==='paste'){edPaste();return;}
   if(k==='clear'){edClearChord();return;}
 }
@@ -2292,6 +2293,7 @@ function edMeta(){
   $('#m-s').onchange=e=>{s.style=e.target.value;delete s.styleOrig;s.bpm=s.bpm||styleById(s.style).bpm;E.dirty=true;};
   $('#m-b').onchange=e=>{s.bpm=clamp(+e.target.value||120,30,300);e.target.value=s.bpm;E.dirty=true;};
 }
+document.addEventListener('keydown',e=>{if(!E.song||$('#editor').classList.contains('hidden'))return;if(!(e.ctrlKey||e.metaKey))return;const tag=(document.activeElement&&document.activeElement.tagName||'').toLowerCase();if(tag==='input'||tag==='textarea')return;const k=e.key.toLowerCase();if(k==='c'){e.preventDefault();edCopySelection();}else if(k==='v'){e.preventDefault();edPaste();}});
 $('#e-meta').onclick=()=>{E.metaOpen=!E.metaOpen;const b=$('#e-metabox');b.classList.toggle('hidden',!E.metaOpen);if(E.metaOpen)edMeta();};
 $('#e-help').onclick=()=>sheet('<h3>Editor de cifras</h3><div class="bd"><p>Toque num compasso e digite os acordes separados por espaço: <b>D-7 G7</b> (dois acordes no compasso). Use <b>%</b> para repetir o compasso anterior. Para acorde em tempo específico use pontos: <b>C . . G7</b>.</p><p>Símbolos: <b>−</b> menor, <b>Δ</b> maior 7, <b>ø</b> meio-diminuto, <b>o</b> diminuto, <b>sus, add, alt</b>, barra <b>/</b> para baixo trocado.</p><p><b>S</b>: marcas de compasso e ritornelo. O número 3x/4x também determina automaticamente quantas vezes o trecho será repetido. <b>TXT</b>: insere observações e permite subir, descer ou arrastar o texto na cifra. <b>A</b>: troca a letra da seção. <b>{ }</b>: ritornelo. <b>1.</b>: casa 1/2/3. <b>+</b> insere compasso, lixeira exclui. <b>ABC</b> liga o teclado do aparelho.</p></div>');
 function edSave(){
