@@ -1824,7 +1824,7 @@ function chartHTML(song,o={}){
     const sg=b.sig||(i===0?song.sig:null);
     if(sg)mk+='<span class="mk sig">'+sg[0]+'\n'+sg[1]+'</span>';
     const mt=marksText(b);if(mt)mk+='<span class="mk sy">'+esc(mt)+'</span>';
-    const tc=String(b.t||'').match(/^\s*([2-4])\s*x\s*$/i);const repCount=Number(b.times)||Number(tc&&tc[1])||0;const ty=clamp(Number(b.tY)||(tc||repCount?12:70),8,88);if(repCount>=3)mk+='<span class="mk repcount" data-text="1" style="top:'+ty+'%">'+repCount+'x</span>';if(b.t&&!tc)mk+='<span class="mk tx" data-text="1" style="top:'+ty+'%">'+esc(b.t)+'</span>';
+    const tc=String(b.t||'').match(/^\s*([2-4])\s*x\s*$/i);const repCount=Number(b.times)||Number(tc&&tc[1])||0;const ty=clamp(Number(b.tY)||(tc||repCount?12:70),8,88);if(repCount>=2)mk+='<span class="mk repcount" data-text="1" style="top:'+ty+'%">'+repCount+'x</span>';if(b.t&&!tc)mk+='<span class="mk tx" data-text="1" style="top:'+ty+'%">'+esc(b.t)+'</span>';
     h+='<div class="'+cls.join(' ')+'" data-i="'+i+'">'+mk+'<div class="chs">'+inner+'</div></div>';
   });
   if(o.edit)h+='<div class="bar addbar" data-add="1" style="color:var(--ac);justify-content:center"><span style="font-size:1.2em">+</span></div>';
