@@ -2159,7 +2159,7 @@ function edClearChord(){edCommitInput();const b=E.song.bars[E.sel];if(!b)return;
 function edRender(keepInput){
   const s=E.song;if(E.sel>=s.bars.length)E.sel=Math.max(0,s.bars.length-1);
   $('#edchart').innerHTML='<div id="edc" data-font="'+S.font+'" class="chartbox '+(S.hiMarks?'':'nohi')+'" style="padding-bottom:20px">'+chartHTML(s,{sel:E.sel,edit:true})+'</div>';
-  $('#edchart .bar').forEach(el=>el.onclick=e=>{if(e.target.closest('[data-text]'))return;if(el.dataset.add){edAddBar(s.bars.length);return;}const i=+el.dataset.i;if(E.copyMode){edPickCopyBar(i);return;}edCommitInput();E.sel=i;edRender();});
+  $$('#edchart .bar').forEach(el=>el.onclick=e=>{if(e.target.closest('[data-text]'))return;if(el.dataset.add){edAddBar(s.bars.length);return;}const i=+el.dataset.i;if(E.copyMode){edPickCopyBar(i);return;}edCommitInput();E.sel=i;edRender();});
   fitChart($('#edc'));const sel=$('#edchart .bar.sel');if(sel&&!keepInput)sel.scrollIntoView({block:'nearest'});
   if(E.copyMode&&E.copyStart!=null){const mark=$('#edchart .bar[data-i="'+E.copyStart+'"]');if(mark)mark.classList.add('copy-pick');}
   if(!keepInput)edPad();
