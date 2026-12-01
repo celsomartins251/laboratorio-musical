@@ -2120,82 +2120,7 @@ function pMix(pin){
 function clickPreview(acc,k){auInit();Au.ctx.resume();clickSound(Au.ctx.currentTime+.02,acc,k);}
 
 /* ======================= DIAGRAMAS DE ACORDES ======================= */
-const TUN={guitar:[40,45,50,55,59,64],uke:[67,60,64,69],bass:[28,33,38,43]};
-const shapeCache=new Map();
-function findShape(chord,inst){
-  const key=chord+'|'+inst;if(shapeCache.has(key))return shapeCache.get(key);
-  const p=parseChord(chord);if(!p||p.nc){return null;}
-  const o=qInfo(p.q),tun=TUN[inst],ns=tun.length;
-  const ints=chordIntervals(p);const all=new Set(ints.map(i=>mod12(p.root+i)));if(p.bass!=null)all.add(p.bass);
-  const thirdPc=mod12(p.root+o.third),sevPc=o.seventh!=null?mod12(p.root+o.seventh):null,fifthPc=o.fifth!=null?mod12(p.root+o.fifth):null;
-  const bassPc=p.bass!=null?p.bass:p.root;let best=null,bs=-1e9;
-  for(let base=0;base<=10;base++){
-    const opts=tun.map(open=>{const a=[-1];for(let f=0;f<=base+3;f++){if(f===0?base<=1:f>=base){if(all.has(mod12(open+f)))a.push(f);}}return a;});
-    const cur=Array(ns).fill(-1);
-    const rec=s=>{
-      if(s===ns){
-        const snd=cur.map((f,i)=>f<0?null:mod12(tun[i]+f));const have=snd.filter(x=>x!=null);if(have.length<(inst==='uke'?3:4))return;
-        if(inst==='guitar'){const low=snd.find(x=>x!=null);if(low!==bassPc)return;}
-        const set=new Set(have);if(!set.has(p.root))return;if(!set.has(thirdPc)&&!o.sus)return;if(sevPc!=null&&!set.has(sevPc)&&inst!=='uke')return;
-        let sc=have.length*2+(set.has(thirdPc)?3:0)+(sevPc!=null&&set.has(sevPc)?3:0)+(fifthPc!=null&&set.has(fifthPc)?1:0)-base*.3;
-        const fr=cur.filter(f=>f>0);if(fr.length)sc-=(Math.max(...fr)-Math.min(...fr))*.5;
-        let first=cur.findIndex(f=>f>=0),last=cur.length-1-[...cur].reverse().findIndex(f=>f>=0);for(let i=first;i<=last;i++)if(cur[i]<0)sc-=2;
-        if(sc>bs){bs=sc;best=cur.slice();}return;}
-      for(const f of opts[s]){cur[s]=f;rec(s+1);}cur[s]=-1;
-    };
-    rec(0);
-  }
-  shapeCache.set(key,best);return best;
-}
-function svgFret(frets,inst,chord){
-  const ns=frets.length,W=ns===6?200:150,H=230,x0=34,x1=W-26,y0=48,fh=34;
-  const fr=frets.filter(f=>f>0),minF=fr.length?Math.min(...fr):1,start=minF>2?minF:1;
-  let s='<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--fg)">';
-  const gx=i=>x0+i*(x1-x0)/(ns-1);
-  for(let i=0;i<ns;i++)s+='<line x1="'+gx(i)+'" y1="'+y0+'" x2="'+gx(i)+'" y2="'+(y0+fh*5)+'"/>';
-  for(let j=0;j<=5;j++)s+='<line x1="'+x0+'" y1="'+(y0+j*fh)+'" x2="'+x1+'" y2="'+(y0+j*fh)+'" '+(j===0&&start===1?'stroke-width="5"':'')+'/>';
-  if(start>1)s+='<text x="'+(x1+4)+'" y="'+(y0+fh*.65)+'" fill="currentColor" stroke="none" font-size="16" font-weight="700">'+start+'fr</text>';
-  frets.forEach((f,i)=>{const x=gx(i);
-    if(f<0)s+='<text x="'+x+'" y="'+(y0-12)+'" fill="currentColor" stroke="none" font-size="18" text-anchor="middle">×</text>';
-    else if(f===0)s+='<circle cx="'+x+'" cy="'+(y0-16)+'" r="6"/>';
-    else s+='<circle cx="'+x+'" cy="'+(y0+(f-start+.5)*fh)+'" r="11" fill="var(--ac)" stroke="none"/>';});
-  return s+'</svg>';
-}
-function svgPiano(chord){
-  const vo=getVoicing(chord,S.ext);const p=parseChord(chord);if(p&&p.bass!=null)vo.unshift(36+mod12(p.bass-36));
-  const lo=36,hi=84,wk=18,H=120;let s='',wi=0;const pos={};
-  const isBlack=m=>[1,3,6,8,10].includes(mod12(m));
-  let w='',b='';
-  for(let m=lo;m<hi;m++){if(!isBlack(m)){const x=wi*wk;pos[m]=x;w+='<rect x="'+x+'" y="0" width="'+wk+'" height="'+H+'" fill="'+(vo.includes(m)?'var(--ac)':'#f2f2f2')+'" stroke="#333"/>';
-    if(p&&mod12(m)===p.root&&vo.includes(m)){}wi++;}}
-  for(let m=lo;m<hi;m++){if(isBlack(m)){const x=(pos[m-1]||0)+wk*.68;b+='<rect x="'+x+'" y="0" width="'+wk*.62+'" height="'+H*.62+'" fill="'+(vo.includes(m)?'var(--ac)':'#111')+'" stroke="#000"/>';}}
-  return'<svg viewBox="0 0 '+wi*wk+' '+H+'" width="'+Math.min(wi*wk,420)+'" fill="none">'+w+b+'</svg>';
-}
-function svgBass(chord){
-  const p=parseChord(chord);const o=qInfo(p.q);const role={};
-  role[p.root]='#ff3b30';role[mod12(p.root+o.third)]='#00d4ff';if(o.fifth!=null)role[mod12(p.root+o.fifth)]='#bbb';if(o.seventh!=null)role[mod12(p.root+o.seventh)]='#ffd60a';
-  const W=420,H=150,x0=24,fw=(W-x0-8)/12,ys=[110,80,50,20];let s='<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--fg)">';
-  ys.forEach(y=>s+='<line x1="'+x0+'" y1="'+y+'" x2="'+(W-8)+'" y2="'+y+'"/>');
-  for(let f=0;f<=12;f++)s+='<line x1="'+(x0+f*fw)+'" y1="14" x2="'+(x0+f*fw)+'" y2="116" '+(f===0?'stroke-width="4"':'')+'/>';
-  [3,5,7,9,12].forEach(f=>s+='<text x="'+(x0+(f-.5)*fw)+'" y="140" fill="currentColor" stroke="none" font-size="11" text-anchor="middle">'+f+'</text>');
-  TUN.bass.forEach((t,i)=>{for(let f=0;f<=12;f++){const pc=mod12(t+f);if(role[pc]){const cx=f===0?x0-10:x0+(f-.5)*fw;s+='<circle cx="'+cx+'" cy="'+ys[i]+'" r="9" fill="'+role[pc]+'" stroke="none"/>';}}});
-  return s+'</svg><div class="lab" style="justify-content:center;gap:14px;font-size:13px"><span style="color:#ff3b30">● fundamental</span><span style="color:#00d4ff">● 3ª</span><span>● 5ª</span><span style="color:#ffd60a">● 7ª</span></div>';
-}
-const DIAGS=[['guitar','Violão'],['piano','Piano'],['uke','Ukulele'],['bass','Baixo'],['off','OFF']];
-function drawDiag(chord){
-  const box=$('#dg-box');if(!box)return;
-  const fl=useFlats(P.song.key,P.shift);const shown=chordHTML(chord,{inst:S.inst,flats:fl,minorM:S.minorM});
-  if(S.diag==='off'||!chord||parseChord(chord)==null||parseChord(chord).nc){box.innerHTML='<div class="empty">'+(S.diag==='off'?'Escolha um instrumento acima.':'Sem acorde')+'</div>';return;}
-  let svg='';
-  if(S.diag==='piano')svg=svgPiano(chord);else if(S.diag==='bass')svg=svgBass(chord);
-  else{const f=findShape(chord,S.diag);svg=f?svgFret(f,S.diag,chord):'<div class="empty">Sem diagrama para este acorde</div>';}
-  box.innerHTML='<div class="cnm" style="font-size:34px;color:var(--chart)">'+shown+'</div><div class="diag">'+svg+'</div>';
-}
-function pDiag(pin){
-  pin.innerHTML='<div class="ptitle" style="font-size:22px">Diagramas de acordes</div><div class="rad">'+DIAGS.map(d=>'<label><input type="radio" name="dg" value="'+d[0]+'"'+(S.diag===d[0]?' checked':'')+'>'+d[1]+'</label>').join('')+'</div><div id="dg-box"></div>';
-  $$('input[name=dg]',pin).forEach(r=>r.onchange=()=>{S.diag=r.value;saveSoon();first();});
-  const first=()=>{const ch=(Pl.on&&P.curBar>=0)?chordAtBeat(resolveChords(P.song,P.curBar),0):chordAtBeat(resolveChords(P.song,P.startBar),0);drawDiag(shiftChord(ch,P.shift,useFlats(P.song.key,P.shift)));};first();
-}
+/* O módulo externo chord-diagrams.js substitui integralmente o sistema antigo. */
 
 /* ======================= EXIBIÇÃO / AJUDA / COMPARTILHAR ======================= */
 $('#p-disp').onclick=()=>{
@@ -3030,5 +2955,5 @@ document.addEventListener('keydown',function(e){
   else{const b=document.getElementById('rl-play');if(b)b.click();}
 });
 </script><script>(function(){var s=document.getElementById('splash');if(!s)return;var done=false;function go(){if(done)return;done=true;s.classList.add('out');setTimeout(function(){s.remove();},800);}
-s.addEventListener('click',go);setTimeout(go,2600);})();</script><script>(function(){if(!('serviceWorker'in navigator)||location.protocol==='file:')return;var hadController=!!navigator.serviceWorker.controller,noticeShown=false;function notice(msg,ms){if(typeof toast==='function')toast(msg,ms||5000);}function announceUpdate(){if(!noticeShown&&hadController){noticeShown=true;notice('Atualização disponível. Instalando...',6000);}}if(hadController){navigator.serviceWorker.addEventListener('controllerchange',function(){if(window.__lmSwReloaded)return;window.__lmSwReloaded=true;notice('Atualização instalada. Reiniciando...',1800);setTimeout(function(){location.reload();},900);});}window.addEventListener('load',function(){navigator.serviceWorker.register('/laboratorio-musical/sw.js',{updateViaCache:'none'}).then(function(reg){if(reg.waiting&&hadController)announceUpdate();reg.addEventListener('updatefound',function(){var worker=reg.installing;if(!worker)return;worker.addEventListener('statechange',function(){if(worker.state==='installed'&&navigator.serviceWorker.controller)announceUpdate();});});reg.update().catch(function(e){console.warn('SW update',e);});}).catch(function(e){console.warn('SW',e);});});})();</script><script src="./chord-diagrams.js?v=2"></script></body></html>
+s.addEventListener('click',go);setTimeout(go,2600);})();</script><script>(function(){if(!('serviceWorker'in navigator)||location.protocol==='file:')return;var hadController=!!navigator.serviceWorker.controller,noticeShown=false;function notice(msg,ms){if(typeof toast==='function')toast(msg,ms||5000);}function announceUpdate(){if(!noticeShown&&hadController){noticeShown=true;notice('Atualização disponível. Instalando...',6000);}}if(hadController){navigator.serviceWorker.addEventListener('controllerchange',function(){if(window.__lmSwReloaded)return;window.__lmSwReloaded=true;notice('Atualização instalada. Reiniciando...',1800);setTimeout(function(){location.reload();},900);});}window.addEventListener('load',function(){navigator.serviceWorker.register('/laboratorio-musical/sw.js',{updateViaCache:'none'}).then(function(reg){if(reg.waiting&&hadController)announceUpdate();reg.addEventListener('updatefound',function(){var worker=reg.installing;if(!worker)return;worker.addEventListener('statechange',function(){if(worker.state==='installed'&&navigator.serviceWorker.controller)announceUpdate();});});reg.update().catch(function(e){console.warn('SW update',e);});}).catch(function(e){console.warn('SW',e);});});})();</script><script src="./chord-diagrams.js?v=3"></script></body></html>
 
