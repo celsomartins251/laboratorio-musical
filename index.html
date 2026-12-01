@@ -1471,7 +1471,7 @@ function parseChart(str){
       if(!bars.length&&!has(cur))sig=sg;else{pre();cur.sig=sg;}}
     else if(/^N\d$/.test(t)){pre();const n=+t[1];if(n>0)cur.n=n;}
     else if(t[0]==='<'){const x=t.slice(1,-1);
-      if(/^[2-4]\s*x$/i.test(x)){cur.times=+x.match(/[2-4]/)[0];cur.t=x.trim();}
+      if(/^[2-4]\s*x$/i.test(x)){const target=!has(cur)&&bars.length?bars[bars.length-1]:cur;target.times=+x.match(/[2-4]/)[0];target.t=x.trim();}
       else if(/D\.?\s?S\.?/i.test(x))cur.dc='ds';else if(/D\.?\s?C\.?/i.test(x))cur.dc='dc';
       if(/al\s*coda/i.test(x))cur.al='coda';else if(/al\s*fine/i.test(x))cur.al='fine';
       if(/^\s*fine\s*$/i.test(x))cur.f=true;
@@ -1480,7 +1480,7 @@ function parseChart(str){
     else if(t==='{'){pre();cur.open=true;}
     else if(t==='}'){commit();if(bars.length)bars[bars.length-1].close=true;}
     else if(t==='Z'){commit();if(bars.length)bars[bars.length-1].fin=true;}
-    else if(/^[2-4]x$/i.test(t)){cur.times=+t[0];cur.t=t;}
+    else if(/^[2-4]x$/i.test(t)){const target=!has(cur)&&bars.length?bars[bars.length-1]:cur;target.times=+t[0];target.t=t;}
     else if(t==='S'){pre();cur.s=true;}
     else if(t==='Q'){pre();qn++;cur.q=qn===1?'to':'cd';}
     else if(t==='x'||t==='r'){cur.rep=true;}
