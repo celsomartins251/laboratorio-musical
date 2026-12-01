@@ -823,7 +823,7 @@ const files=[['ritmos-midi-convertidos/85-Guarania.mid','midi_repo_extra_07','Ri
 let ok=0,fail=0;
 await Promise.all(files.map(async([file,id,group,name,bpm])=>{
 const existing=STYLES.find(s=>s.id===id);
-if(existing&&existing.midiVersion>=4&&Array.isArray(existing.midiBars)&&existing.midiBars.some(b=>Array.isArray(b)&&b.length)){
+if(existing&&existing.midiVersion>=5&&Array.isArray(existing.midiBars)&&existing.midiBars.some(b=>Array.isArray(b)&&b.length)){
 configureRepositoryMidiStyle(existing);if(bpm)existing.bpm=bpm;if(P.song&&P.song.style===id&&bpm)P.song.bpm=bpm;ok++;return;
 }
 try{
@@ -1359,6 +1359,58 @@ const voicingCache=new Map();
 function getVoicing(c,ext){const k=c+'|'+ext;if(!voicingCache.has(k))voicingCache.set(k,pianoVoicing(c,ext));return voicingCache.get(k);}
 function countBars(){const d=S.countIn;return d==='auto'?1:+d;}
 
+function midiSectionRanges(st){
+  const src=(st.midiSections||[]).filter(x=>/^(Main [A-D]|Fill In [A-D]{2}|Intro [A-C]|Ending [A-C])$/i.test(x.name||'')).slice().sort((a,b)=>a.bar-b.bar||a.tick-b.tick);
+  return src.map(m=>{const next=src.find(x=>x.bar>m.bar);return{name:m.name,start:Math.max(0,m.bar|0),end:Math.min(st.midiBars.length,next?next.bar:st.midiBars.length)};}).filter(x=>x.end>x.start);
+}
+function midiSectionRange(st,label){return midiSectionRanges(st).find(x=>x.name.toLowerCase()===label.toLowerCase())||null;}
+function midiPlaybackBar(st,song,bi){
+  if(!st.midi||!st.midiBars||!st.midiBars.length)return 0;
+  const ranges=midiSectionRanges(st),p=Pl.midiPlay||(Pl.midiPlay={style:st.id,active:'A',mode:'main',offset:0,fill:null});
+  if(p.style!==st.id){Pl.midiPlay={style:st.id,active:'A',mode:'main',offset:0,fill:null};return midiPlaybackBar(st,song,bi);}
+  const bar=song.bars[bi]||{},nextBi=Pl.seq[Pl.pos+1],nextBar=nextBi==null?null:song.bars[nextBi],prevBi=Pl.pos>0?Pl.seq[Pl.pos-1]:null,prevBar=prevBi==null?null:song.bars[prevBi];
+  if(!p.started){
+    const firstSection=(song.bars||[]).find(x=>x.sec);
+    p.active=/^[A-D]$/.test(firstSection&&firstSection.sec||'')?firstSection.sec:'A';
+    const intro=bar.sec==='i'||(!firstSection&&midiSectionRange(st,'Intro A'));
+    p.mode=intro&&midiSectionRange(st,'Intro A')?'intro':'main';
+    p.offset=0;p.started=true;
+  }
+  if(p.fill){
+    const idx=p.fill.start+p.fill.offset++;
+    if(p.fill.start+p.fill.offset>=p.fill.end){p.active=p.fill.target;p.mode='main';p.offset=0;p.fill=null;}
+    return Math.min(st.midiBars.length-1,idx);
+  }
+  const rightDouble=bar.rb==='d';
+  const leftDouble=bar.lb==='d'&&!(prevBar&&prevBar.rb==='d');
+  const doubleBoundary=rightDouble||leftDouble;
+  if(doubleBoundary){
+    let target=p.active;
+    const targetBar=rightDouble?nextBar:bar;
+    if(targetBar&&/^[A-D]$/.test(targetBar.sec||''))target=targetBar.sec;
+    if(p.mode==='intro'){
+      p.active=target;p.mode='main';p.offset=0;
+    }else{
+      const fill=midiSectionRange(st,'Fill In '+p.active+target);
+      if(fill){
+        p.fill={start:fill.start,end:fill.end,offset:1,target};
+        if(fill.end-fill.start<=1){p.active=target;p.mode='main';p.offset=0;p.fill=null;}
+        return fill.start;
+      }
+      p.active=target;p.mode='main';p.offset=0;
+    }
+  }
+  if(p.mode==='intro'){
+    const intro=midiSectionRange(st,'Intro A')||midiSectionRange(st,'Intro B')||midiSectionRange(st,'Intro C');
+    if(intro){const idx=intro.start+(p.offset++%(intro.end-intro.start));return idx;}
+    p.mode='main';p.offset=0;
+  }
+  const main=midiSectionRange(st,'Main '+p.active);
+  if(main)return main.start+(p.offset++%(main.end-main.start));
+  return Pl.pos%st.midiBars.length;
+}
+
+
 function startPlayback(song,startBar){
   auInit();Au.ctx.resume();
   let seq=expand(song);if(!seq.length)return false;
@@ -1366,7 +1418,7 @@ function startPlayback(song,startBar){
   Pl.fullSeq=expand(song);Pl.song=song;Pl.seq=seq;Pl.pos=Math.max(0,seq.indexOf(startBar));Pl.beat=0;Pl.chorus=0;Pl.bpm=song.bpm;Pl.shift=0;
   Pl.count=countBars()*beatsOfSig(sigAt(song,seq[Pl.pos]));Pl.countBeat=0;Pl.nBcount=beatsOfSig(sigAt(song,seq[Pl.pos]));
   Pl.t=Au.ctx.currentTime+.15;Pl.q=[];Pl.rnd=makeRnd(Date.now()&0xffff);Pl.prevBass=36;Pl.seg=0;Pl.lastChord=null;Pl.pat=null;Pl.ending=false;Pl.on=true;
-  Pl.base=0;Pl.tempoStep=[0,2,4,6,10][S.pracTempo]||0;Pl.shiftMode=S.pracTrans;
+  Pl.midiPlay=null;Pl.base=0;Pl.tempoStep=[0,2,4,6,10][S.pracTempo]||0;Pl.shiftMode=S.pracTrans;
   Pl.timer=setInterval(schedule,25);
   return true;
 }
@@ -1435,7 +1487,7 @@ function playBeat(){
   /* bateria */
   const dp=EX?EX.dr:(nB===3?st.d3:st.d4),kk=nB===3?k:k%4;
   for(const [inst,off,v] of dp){if(Math.floor(off)!==kk)continue;const at=t+swingMap(off-kk,sw)*spb;drum(inst,at,v*(.9+Pl.rnd()*.2),tm.kit);}
-  if(st.midi&&st.midiBars&&st.midiBars.length){const mb=st.midiBars[Pl.pos%st.midiBars.length]||[],ratio=nB/(st.midiBeats||4);for(const ev of mb){const beat=ev.beat*ratio;if(beat<k||beat>=k+1)continue;const at=t+(beat-k)*spb,dur=Math.max(.045,ev.len*ratio*spb),vel=ev.velocity||.65;if(ev.role==='drums')drum(ev.inst,at,vel,tm.kit);else if(ev.role==='bass')bassNote(ev.note,at,dur,vel,tm.bass);else pianoNote(ev.note,at,dur,vel,tm.piano);}}
+  if(st.midi&&st.midiBars&&st.midiBars.length){const midiBarIndex=midiPlaybackBar(st,song,bi),mb=st.midiBars[midiBarIndex]||[],ratio=nB/(st.midiBeats||4);for(const ev of mb){const beat=ev.beat*ratio;if(beat<k||beat>=k+1)continue;const at=t+(beat-k)*spb,dur=Math.max(.045,ev.len*ratio*spb),vel=ev.velocity||.65;if(ev.role==='drums')drum(ev.inst,at,vel,tm.kit);else if(ev.role==='bass')bassNote(ev.note,at,dur,vel,tm.bass);else pianoNote(ev.note,at,dur,vel,tm.piano);}}
   /* Em compassos de virada, a ausência de notas MIDI de acompanhamento não pode cortar a harmonia. Mantém o acorde e o baixo do arranjo até o fim do compasso. */
   if(st.midi&&st.midiBars&&st.midiBars.length&&k===0&&cp&&!cp.nc){const mb=st.midiBars[Pl.pos%st.midiBars.length]||[],hasPiano=mb.some(e=>e.role==='piano'),hasBass=mb.some(e=>e.role==='bass'),hold=Math.max(.12,nB*spb*.94);if(!hasPiano)getVoicing(cur,S.ext).forEach((m,i)=>pianoNote(m,t+i*.003,hold,.68,tm.piano));if(!hasBass)bassNote(nearestPc(cp.bass!=null?cp.bass:cp.root,36,31,42),t,hold,.78,tm.bass);}
   /* Clave son 2–3: dois ataques no primeiro compasso e três no segundo. */
