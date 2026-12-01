@@ -823,7 +823,7 @@ const files=[['ritmos-midi-convertidos/85-Guarania.mid','midi_repo_extra_07','Ri
 let ok=0,fail=0;
 await Promise.all(files.map(async([file,id,group,name,bpm])=>{
 const existing=STYLES.find(s=>s.id===id);
-if(existing&&existing.midiVersion>=2&&Array.isArray(existing.midiBars)&&existing.midiBars.some(b=>Array.isArray(b)&&b.length)){
+if(existing&&existing.midiVersion>=3&&Array.isArray(existing.midiBars)&&existing.midiBars.some(b=>Array.isArray(b)&&b.length)){
 configureRepositoryMidiStyle(existing);if(bpm)existing.bpm=bpm;if(P.song&&P.song.style===id&&bpm)P.song.bpm=bpm;ok++;return;
 }
 try{
