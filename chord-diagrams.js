@@ -112,7 +112,7 @@ function generatedShapes(chord,seven){
  var intervals=chordIntervals(p),allowed={};
  intervals.forEach(function(i){allowed[mod12(p.root+i)]=true;});
  if(p.bass!=null)allowed[p.bass]=true;
- var required=[p.root];
+ var required=chordPcs(p);
  if(o.third!=null)required.push(mod12(p.root+o.third));
  else if(o.sus)required.push(mod12(p.root+5));
  if(o.seventh!=null)required.push(mod12(p.root+o.seventh));
