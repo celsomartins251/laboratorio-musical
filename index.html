@@ -811,7 +811,7 @@ const STYLES=[
 STYLES.forEach(s=>{s.full=s.g+'-'+s.n;});
 const styleById=id=>STYLES.find(s=>s.id===id)||STYLES[0];
 const MIDI_STORE='lm.midi.styles.v1';
-function configureRepositoryMidiStyle(s){if(!s)return s;if(s.id==='midi_repo_extra_07'){s.g='Latin';s.n='Guarânia';s.full=s.g+'-'+s.n;s.midi=true;s.midiBeats=3;}if(s.id==='midi_repo_rockblocks'){s.g='Ritmos Brasileiros';s.n='Samba Rápido';s.full=s.g+'-'+s.n;s.piano='piano';s.bass='electric';s.bk='samba';s.sw=.5;s.c4=[[[0,1.8],[2,1.8]]];s.c3=[[[0,1.4]]];}return s;}
+function configureRepositoryMidiStyle(s){if(!s)return s;if(s.id==='midi_repo_extra_07'){s.g='Ritmos Brasileiros';s.n='Guarânia';s.full=s.g+'-'+s.n;s.midi=true;s.midiBeats=3;}if(s.id==='midi_repo_rockblocks'){s.g='Ritmos Brasileiros';s.n='Samba Rápido';s.full=s.g+'-'+s.n;s.piano='piano';s.bass='electric';s.bk='samba';s.sw=.5;s.c4=[[[0,1.8],[2,1.8]]];s.c3=[[[0,1.4]]];}return s;}
 function midiStyleAdd(d,id){const sid=id||('midi_'+Date.now().toString(36));const found=STYLES.find(s=>s.id===sid);const group=d.group||'Ritmos Brasileiros',name=d.name||'Levada MIDI';if(found){found.g=group;found.n=name;found.full=group+'-'+name;found.bpm=d.bpm||found.bpm||120;found.midi=true;found.midiBeats=d.beats||found.midiBeats||4;if(Array.isArray(d.bars)&&d.bars.length)found.midiBars=d.bars;return configureRepositoryMidiStyle(found);}const s={id:sid,g:group,n:name,full:group+'-'+name,bpm:d.bpm||120,sw:.5,piano:'piano',bass:'electric',kit:'kit',bk:'midi',d4:[],d3:[],c4:[],c3:[],midi:true,hidden:sid==='midi_repo_app_levadas',midiBeats:d.beats||4,midiBars:d.bars||[]};STYLES.push(configureRepositoryMidiStyle(s));return s;}
 function midiStylesLoad(){if(window._lmMidiLoaded)return;window._lmMidiLoaded=true;try{const saved=JSON.parse(localStorage.getItem(MIDI_STORE)||'[]').filter(x=>x.id!=='midi_repo_app_levadas');saved.forEach(x=>midiStyleAdd(x.data,x.id));STYLES.forEach(configureRepositoryMidiStyle);const mambo=STYLES.find(s=>s.id==='midi_repo_mambo'),salsa=STYLES.find(s=>s.id==='midi_repo_salsa');if(mambo)mambo.bpm=180;if(salsa)salsa.bpm=160;if(P.song&&P.song.style==='midi_repo_app_levadas'){P.song.style='midi_repo_mambo';P.song.bpm=180;}else if(P.song&&P.song.style==='midi_repo_mambo')P.song.bpm=180;else if(P.song&&P.song.style==='midi_repo_salsa')P.song.bpm=160;midiStylesSave();}catch(e){console.warn('MIDI salvo',e);}}
 function midiStylesSave(){const a=STYLES.filter(s=>s.midi).map(s=>({id:s.id,data:{name:s.n,group:s.g,bpm:s.bpm,beats:s.midiBeats,bars:s.midiBars}}));try{localStorage.setItem(MIDI_STORE,JSON.stringify(a));}catch(e){toast('Armazenamento local cheio: não foi possível guardar a levada MIDI.');}}
@@ -1725,7 +1725,7 @@ function renderList(){
   $('#l-add').style.display=(t==='trash'||t==='styles')?'none':'';$('#l-share').style.display=(t==='styles'||t==='trash')?'none':'';$('#l-sort').style.display=t==='styles'?'none':'';$('#l-search').style.display=t==='styles'?'none':'';
   const body=$('#l-body');
   if(t==='styles'){
-    body.innerHTML=['Jazz','Ritmos Brasileiros','Latin','Pop'].map(g=>'<div class="gh">'+g+'</div>'+STYLES.filter(s=>s.g===g&&!s.hidden).map(s=>'<div class="row" data-s="'+s.id+'"><span class="lbl" style="font-size:19px">'+esc(s.full)+'</span><span class="cnt">'+live().filter(x=>x.style===s.id).length+'</span></div>').join('')).join('');
+    body.innerHTML='<div class="gh">Todos os ritmos</div>'+STYLES.filter(s=>!s.hidden).map(s=>'<div class="row" data-s="'+s.id+'"><span class="lbl" style="font-size:19px">'+esc(s.full)+'</span><span class="cnt">'+live().filter(x=>x.style===s.id).length+'</span></div>').join('');
     $$('#l-body .row').forEach(r=>r.onclick=()=>openList({type:'style',id:r.dataset.s}));return;
   }
   const items=listItems();L.shown=items.map(s=>s.id);
@@ -2020,7 +2020,7 @@ function pStyle(pin){
   window._lmStylePin=pin;
   midiStylesLoad();
   const cur=P.song.style;let h='<div style="padding:12px 18px;display:flex;gap:8px;flex-wrap:wrap"><button class="sub" id="ps-midi-import">＋ Importar MIDI do aparelho</button><button class="sub" id="ps-midi-repo">Carregar MIDI do repositório</button><input type="file" id="ps-midi-file" accept=".mid,.midi,audio/midi" hidden></div>'; 
-  ['Jazz','Ritmos Brasileiros','Latin','Pop'].forEach(g=>{h+='<div class="gh">'+g+'</div>'+STYLES.filter(s=>s.g===g&&!s.hidden).map(s=>'<div class="stl'+(s.id===cur?' on':'')+'" data-s="'+s.id+'"><span>'+esc(s.n)+'</span><span class="g">'+s.bpm+' bpm'+(s.id===cur?' ✓':'')+'</span></div>').join('');});
+  h+='<div class="gh">Todos os ritmos</div>'+STYLES.filter(s=>!s.hidden).map(s=>'<div class="stl'+(s.id===cur?' on':'')+'" data-s="'+s.id+'"><span>'+esc(s.n)+'</span><span class="g">'+s.bpm+' bpm'+(s.id===cur?' ✓':'')+'</span></div>').join('');
   pin.style.padding='0';pin.innerHTML=h;
   const chooseStyle=el=>{const selected=styleById(el.dataset.s);if(!selected)return;P.song.style=selected.id;P.song.bpm=selected.bpm;if(Pl.on){Pl.bpm=selected.bpm;Pl.lastShownBpm=-1;}delete P.song.styleOrig;saveSoon();updateCtrl();pStyle(pin);};
   /* Delegação no painel: pointerup cobre toque, caneta e mouse no Android/WebView.
