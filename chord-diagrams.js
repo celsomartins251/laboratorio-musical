@@ -201,9 +201,11 @@ function svgFretShape(shape,seven){
  if(minF>1&&start===1)start=minF;
  var gx=function(i){return x0+i*(x1-x0)/(ns-1);};
  var s='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagrama de acorde '+ns+' cordas">';
- for(var i=0;i<ns;i++)s+='<line x1="'+gx(i)+'" y1="'+y0+'" x2="'+gx(i)+'" y2="'+(y0+fh*5)+'" stroke="currentColor" stroke-width="1.6"/>';
+ var stringNames=seven?['C','E','A','D','G','B','E']:['E','A','D','G','B','E'];
+ for(var i=0;i<ns;i++){s+='<line x1="'+gx(i)+'" y1="'+y0+'" x2="'+gx(i)+'" y2="'+(y0+fh*5)+'" stroke="currentColor" stroke-width="1.6"/><text x="'+gx(i)+'" y="'+(y0-26)+'" text-anchor="middle" font-size="10" fill="currentColor">'+stringNames[i]+'</text>';}
  for(var j=0;j<=5;j++)s+='<line x1="'+x0+'" y1="'+(y0+j*fh)+'" x2="'+x1+'" y2="'+(y0+j*fh)+'" stroke="currentColor" stroke-width="'+(j===0&&start===1?4:1.2)+'"/>';
  if(start>1)s+='<text x="'+(x1+2)+'" y="'+(y0+12)+'" font-size="12" fill="currentColor">'+start+'ª casa</text>';
+ (shape.barres||[]).forEach(function(bar){var fret=Number(bar.fret),from=Number(bar.from),to=Number(bar.to);if(!fret||!Number.isFinite(from)||!Number.isFinite(to))return;var y=y0+(fret-start+.5)*fh;s+='<line x1="'+gx(from)+'" y1="'+y+'" x2="'+gx(to)+'" y2="'+y+'" stroke="var(--ac)" stroke-width="13" stroke-linecap="round" opacity=".95"/>';});
  frets.forEach(function(f,i){
   var x=gx(i),finger=Number((shape.fingers||[])[i]||0);
   if(f<0)s+='<text x="'+x+'" y="'+(y0-11)+'" text-anchor="middle" font-size="16" fill="currentColor">×</text>';
@@ -266,6 +268,7 @@ function bassSvg(chord,inversion){
  });
  return s+'</svg>';
 }
+if(S.diag==='guitar')S.diag='guitar6';else if(S.diag==='piano'||S.diag==='uke')S.diag='off';
 function currentChord(){
  var bar=(Pl.on&&P.curBar>=0)?P.curBar:P.startBar;
  var ch=chordAtBeat(resolveChords(P.song,bar),0);
