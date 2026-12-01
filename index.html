@@ -1475,7 +1475,7 @@ function parseChart(str){
       else if(/D\.?\s?S\.?/i.test(x))cur.dc='ds';else if(/D\.?\s?C\.?/i.test(x))cur.dc='dc';
       if(/al\s*coda/i.test(x))cur.al='coda';else if(/al\s*fine/i.test(x))cur.al='fine';
       if(/^\s*fine\s*$/i.test(x))cur.f=true;
-      if(!/D\.?\s?[SC]|fine|coda/i.test(x)&&x.length<30)cur.t=x;}
+      if(!/D\.?\s?[SC]|fine|coda/i.test(x)&&x.length<30){const target=!has(cur)&&bars.length?bars[bars.length-1]:cur;target.t=x;}}
     else if(t==='|'||t==='['||t===']')commit();
     else if(t==='{'){pre();cur.open=true;}
     else if(t==='}'){commit();if(bars.length)bars[bars.length-1].close=true;}
