@@ -577,7 +577,7 @@ body[data-v=editor] #nav,body.pl-on #nav{display:none}
   <!-- EDITOR -->
   <section id="v-editor" class="view hidden">
     <div class="bar-top"><button class="ib" id="e-back"></button><h1>Editor</h1>
-      <button class="ib" id="e-meta"></button><button class="ib" id="e-help"></button><button class="ib" id="e-save" style="width:auto;padding:0 8px;font-weight:800;font-size:18px">SALVAR</button>
+      <button class="ib" id="e-undo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" style="font-size:22px">↶</button><button class="ib" id="e-redo" title="Refazer (Ctrl+Shift+Z)" aria-label="Refazer" style="font-size:22px">↷</button><button class="ib" id="e-meta"></button><button class="ib" id="e-help"></button><button class="ib" id="e-save" style="width:auto;padding:0 8px;font-weight:800;font-size:18px">SALVAR</button>
     </div>
     <div id="e-metabox" class="meta hidden"></div>
     <div id="edgrid"><div id="edchart"></div></div>
@@ -2143,15 +2143,27 @@ $('#p-share').onclick=()=>{
 $('#p-edit').onclick=()=>{stopAudioUI();openEditor(P.song.id,true);};
 'use strict';
 /* ======================= EDITOR ======================= */
-const E={song:null,id:null,sel:0,undo:[],dirty:false,fromPlayer:false,metaOpen:false,native:true,copyBuffer:[],copyMode:false,copyStart:null,multiSelect:false,selectedBars:[]};
+const E={song:null,id:null,sel:0,undo:[],redo:[],dirty:false,fromPlayer:false,metaOpen:false,native:true,copyBuffer:[],copyMode:false,copyStart:null,multiSelect:false,selectedBars:[]};
 function openEditor(id,fromPlayer){
-  stopAudioUI();E.id=id;E.fromPlayer=!!fromPlayer;E.undo=[];E.dirty=false;E.sel=0;E.metaOpen=false;E.copyBuffer=[];E.copyMode=false;E.copyStart=null;E.multiSelect=false;E.selectedBars=[];E.native=true;
+  stopAudioUI();E.id=id;E.fromPlayer=!!fromPlayer;E.undo=[];E.redo=[];E.dirty=false;E.sel=0;E.metaOpen=false;E.copyBuffer=[];E.copyMode=false;E.copyStart=null;E.multiSelect=false;E.selectedBars=[];E.native=true;
   if(id){E.song=JSON.parse(JSON.stringify(songById(id)));}
   else{E.song={title:'Nova música',composer:'',style:'swing',key:'C',bpm:120,reps:3,sig:[4,4],bars:[{ch:[{c:'C^7',b:0}],rep:false},{ch:[],rep:true},{ch:[{c:'D-7',b:0},{c:'G7',b:2}],rep:false},{ch:[{c:'C^7',b:0}],rep:false,fin:true}]};E.dirty=true;}
   $('#e-metabox').classList.add('hidden');show('editor');edRender();
 }
 const edBeats=i=>beatsOfSig(sigAt(E.song,i));
-function snap(){E.undo.push(JSON.stringify({bars:E.song.bars,sig:E.song.sig}));if(E.undo.length>60)E.undo.shift();E.dirty=true;}
+function historyState(){return JSON.stringify({bars:E.song.bars,sig:E.song.sig});}
+function historyApply(stack,other,label){
+  if(!E.song)return;
+  edCommitInput();
+  const target=stack.pop();
+  if(!target){toast('Nada para '+label,1000);return;}
+  other.push(historyState());if(other.length>100)other.shift();
+  const state=JSON.parse(target);E.song.bars=state.bars;E.song.sig=state.sig;
+  E.sel=Math.min(E.sel,Math.max(0,E.song.bars.length-1));E.selectedBars=[];inpSnap=-1;E.dirty=true;edRender();
+}
+function edUndo(){historyApply(E.undo,E.redo,'desfazer');}
+function edRedo(){historyApply(E.redo,E.undo,'refazer');}
+function snap(){E.undo.push(historyState());if(E.undo.length>100)E.undo.shift();E.redo.length=0;E.dirty=true;}
 function edToggleBar(i){if(!E.selectedBars.includes(i))E.selectedBars.push(i);else E.selectedBars=E.selectedBars.filter(x=>x!==i);E.selectedBars.sort((a,b)=>a-b);E.sel=i;edRender();}
 function edCopySelection(){edCommitInput();const ids=E.selectedBars.slice().sort((a,b)=>a-b);if(!ids.length){toast('Ative CTRL e selecione os compassos');return;}E.copyBuffer=ids.map(i=>JSON.parse(JSON.stringify(E.song.bars[i])));E.copyBuffer.forEach(b=>delete b.fin);E.selectedBars=[];edRender();toast(E.copyBuffer.length+' compasso(s) copiado(s) · selecione o destino',1700);}
 function edPaste(){edCommitInput();if(!E.copyBuffer.length){toast('Copie os compassos primeiro · Ctrl+C');return;}snap();const bars=E.song.bars,ids=E.selectedBars.slice().sort((a,b)=>a-b),at=ids.length?ids[0]:E.sel+1,count=ids.length,wasFin=bars.length&&bars[bars.length-1].fin;if(wasFin)delete bars[bars.length-1].fin;const add=JSON.parse(JSON.stringify(E.copyBuffer));add.forEach(b=>delete b.fin);if(count){ids.slice().sort((a,b)=>b-a).forEach(i=>bars.splice(i,1));bars.splice(at,0,...add);}else bars.splice(at,0,...add);if(wasFin)bars[bars.length-1].fin=true;E.sel=Math.min(at+add.length-1,bars.length-1);E.selectedBars=[];E.multiSelect=false;edRender();toast(add.length+' compasso(s) colado(s)'+(count?' · trecho substituído':' · inserido'),1500);}
@@ -2200,7 +2212,7 @@ function edPad(){
   const k=(t,cls='',key)=>'<button class="'+cls+'" data-k="'+(key||'i:'+t)+'">'+t+'</button>';
   const row1=['C','D','E','F','G','A','B','♭','♯','−'].map((t,i)=>k(t,'',['i:C','i:D','i:E','i:F','i:G','i:A','i:B','i:b','i:#','i:-'][i])).join('');
   const row2=['1','2','3','5','6','7','9','o','ø','Δ'].map((t,i)=>k(t,'',['i:1','i:2','i:3','i:5','i:6','i:7','i:9','i:o','i:h','i:^'][i])).join('');
-  const row3='<button class="dk" data-k="undo">'+ic('undo')+'</button><button class="dk" data-k="sig" style="font-size:15px;line-height:1">'+s.sig[0]+'<br>'+s.sig[1]+'</button><button class="dk" data-k="i:%">%</button><button class="dk" data-k="i:N.C." style="font-size:13px">N.C.</button><button class="w" data-k="i:sus">sus</button><button class="w" data-k="i:add">add</button><button class="w" data-k="i:alt">alt</button><button data-k="i:+">+</button><button data-k="i:/">/</button><button class="dk" data-k="bk">'+ic('bksp')+'</button>';
+  const row3='<button class="dk" data-k="undo" title="Desfazer · Ctrl+Z" aria-label="Desfazer">'+ic('undo')+'</button><button class="dk" data-k="redo" title="Refazer · Ctrl+Shift+Z" aria-label="Refazer">↷</button><button class="dk" data-k="sig" style="font-size:15px;line-height:1">'+s.sig[0]+'<br>'+s.sig[1]+'</button><button class="dk" data-k="i:%">%</button><button class="dk" data-k="i:N.C." style="font-size:13px">N.C.</button><button class="w" data-k="i:sus">sus</button><button class="w" data-k="i:add">add</button><button class="w" data-k="i:alt">alt</button><button data-k="i:+">+</button><button data-k="i:/">/</button><button class="dk" data-k="bk">'+ic('bksp')+'</button>';
   const row4='<button class="dk" data-k="marks">S</button><button class="dk" data-k="text">TXT</button><button class="dk" data-k="sec">A</button><button class="dk bb" data-k="bl" title="Barra à esquerda do compasso">'+barSvg('l',barState(b,'l'))+'</button><button class="dk bb" data-k="br" title="Barra à direita do compasso">'+barSvg('r',barState(b,'r'))+'</button><button class="dk" data-k="end">1.</button><button class="dk" data-k="ins">'+ic('add')+'</button><button class="dk" data-k="del">'+ic('del')+'</button><button class="dk" data-k="prev">'+ic('prev')+'</button><button class="nx" data-k="next">Próx.</button>';
   $('#edpad').innerHTML='<div class="edin"><div class="fld"><span>ACORDE · COMPASSO '+(E.sel+1)+'</span><input type="text" id="ed-in" autocomplete="off" autocapitalize="off" spellcheck="false" '+(E.native?'':'inputmode="none"')+' value="'+esc(chordsToText(b,edBeats(E.sel)))+'"></div><button class="ib" data-k="abc" style="width:auto;font-weight:800;font-size:15px;padding:0 6px">ABC</button></div><div class="pad">'+row1+'</div><div class="pad">'+row2+'</div><div class="pad">'+row3+'</div><div class="pad">'+row4+'</div><div class="pad edit-tools"><button class="dk" data-k="ctrl" style="'+(E.multiSelect?'border-color:var(--ac);color:var(--ac)':'')+'">CTRL '+(E.multiSelect?'ATIVO':'')+'</button><button class="dk" data-k="copy">COPIAR · Ctrl+C</button><button class="dk" data-k="paste">COLAR · Ctrl+V</button><button class="dk" data-k="clear">LIMPAR ACORDE</button></div>';
   const inp=$('#ed-in');inp.oninput=edInput;inp.onkeydown=e=>{if(e.key==='Enter'){edNext();}};
@@ -2230,7 +2242,8 @@ function edKey(k){
   if(k.startsWith('i:')){edInsertText(k.slice(2));return;}
   if(k==='bk'){const inp=$('#ed-in');const a=inp.selectionStart;if(inp.selectionStart!==inp.selectionEnd){edInsertText('');return;}if(a>0){inp.value=inp.value.slice(0,a-1)+inp.value.slice(a);inp.setSelectionRange(a-1,a-1);edInput();}return;}
   if(k==='abc'){E.native=!E.native;edPad();const i=$('#ed-in');if(E.native)i.focus();return;}
-  if(k==='undo'){const u=E.undo.pop();if(!u){toast('Nada para desfazer',1000);return;}const o=JSON.parse(u);s.bars=o.bars;s.sig=o.sig;inpSnap=-1;edRender();return;}
+  if(k==='undo'){edUndo();return;}
+  if(k==='redo'){edRedo();return;}
   if(k==='next'){edNext();return;}
   if(k==='prev'){edCommitInput();if(E.sel>0){E.sel--;edRender();}return;}
   if(k==='ins'){edCommitInput();edAddBar(E.sel+1);return;}
@@ -2293,9 +2306,10 @@ function edMeta(){
   $('#m-s').onchange=e=>{s.style=e.target.value;delete s.styleOrig;s.bpm=s.bpm||styleById(s.style).bpm;E.dirty=true;};
   $('#m-b').onchange=e=>{s.bpm=clamp(+e.target.value||120,30,300);e.target.value=s.bpm;E.dirty=true;};
 }
-document.addEventListener('keydown',e=>{const view=$('#v-editor');if(!E.song||!view||view.classList.contains('hidden'))return;if(!(e.ctrlKey||e.metaKey))return;const k=(e.key||'').toLowerCase();if(k==='c'&&E.selectedBars.length){e.preventDefault();e.stopPropagation();edCopySelection();}else if(k==='v'&&E.copyBuffer.length){const tag=(document.activeElement&&document.activeElement.tagName||'').toLowerCase();if(tag==='input'||tag==='textarea'){if(!E.selectedBars.length)return;}e.preventDefault();e.stopPropagation();edPaste();}});
+document.addEventListener('keydown',e=>{const view=$('#v-editor');if(!E.song||!view||view.classList.contains('hidden'))return;if(!(e.ctrlKey||e.metaKey))return;const k=(e.key||'').toLowerCase();if(k==='z'){e.preventDefault();e.stopPropagation();if(e.shiftKey)edRedo();else edUndo();}else if(k==='y'){e.preventDefault();e.stopPropagation();edRedo();}else if(k==='c'&&E.selectedBars.length){e.preventDefault();e.stopPropagation();edCopySelection();}else if(k==='v'&&E.copyBuffer.length){const tag=(document.activeElement&&document.activeElement.tagName||'').toLowerCase();if(tag==='input'||tag==='textarea'){if(!E.selectedBars.length)return;}e.preventDefault();e.stopPropagation();edPaste();}});
+$('#e-undo').onclick=edUndo;$('#e-redo').onclick=edRedo;
 $('#e-meta').onclick=()=>{E.metaOpen=!E.metaOpen;const b=$('#e-metabox');b.classList.toggle('hidden',!E.metaOpen);if(E.metaOpen)edMeta();};
-$('#e-help').onclick=()=>sheet('<h3>Editor de cifras</h3><div class="bd"><p>Toque num compasso e digite os acordes separados por espaço: <b>D-7 G7</b> (dois acordes no compasso). Use <b>%</b> para repetir o compasso anterior. Para acorde em tempo específico use pontos: <b>C . . G7</b>.</p><p>Símbolos: <b>−</b> menor, <b>Δ</b> maior 7, <b>ø</b> meio-diminuto, <b>o</b> diminuto, <b>sus, add, alt</b>, barra <b>/</b> para baixo trocado.</p><p><b>S</b>: marcas de compasso e ritornelo. O número 3x/4x também determina automaticamente quantas vezes o trecho será repetido. <b>TXT</b>: insere observações e permite subir, descer ou arrastar o texto na cifra. <b>A</b>: troca a letra da seção. <b>{ }</b>: ritornelo. <b>1.</b>: casa 1/2/3. <b>+</b> insere compasso, lixeira exclui. <b>ABC</b> liga o teclado do aparelho.</p></div>');
+$('#e-help').onclick=()=>sheet('<h3>Editor de cifras</h3><div class="bd"><p>Toque num compasso e digite os acordes separados por espaço: <b>D-7 G7</b> (dois acordes no compasso). Use <b>%</b> para repetir o compasso anterior. Para acorde em tempo específico use pontos: <b>C . . G7</b>.</p><p>Símbolos: <b>−</b> menor, <b>Δ</b> maior 7, <b>ø</b> meio-diminuto, <b>o</b> diminuto, <b>sus, add, alt</b>, barra <b>/</b> para baixo trocado.</p><p><b>Ctrl+Z / ↶</b>: desfaz a última edição. <b>Ctrl+Shift+Z / Ctrl+Y / ↷</b>: refaz. As setas percorrem o histórico de alterações, inclusive inserção e exclusão de compassos. <b>S</b>: marcas de compasso e ritornelo. O número 3x/4x também determina automaticamente quantas vezes o trecho será repetido. <b>TXT</b>: insere observações e permite subir, descer ou arrastar o texto na cifra. <b>A</b>: troca a letra da seção. <b>{ }</b>: ritornelo. <b>1.</b>: casa 1/2/3. <b>+</b> insere compasso, lixeira exclui. <b>ABC</b> liga o teclado do aparelho.</p></div>');
 function edSave(){
   edCommitInput();const s=E.song;if(!s.bars.length){toast('Cifra vazia');return;}
   s.bars.forEach(b=>{if(!b.rep&&!b.ch.length){}});
