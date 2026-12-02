@@ -837,6 +837,39 @@ data.name=name||baseName;data.group=group;if(bpm)data.bpm=bpm;
 midiStyleAdd(data,id);ok++;
 }catch(error){fail++;console.warn('MIDI do repositório',file,error);}
 }));
+/* Forró/Piseiro: importa o pattern exportado pelo Groove Brasil. */
+try{
+ const response=await fetch('./Forro_piseiro.json?v=1');
+ if(!response.ok)throw Error('HTTP '+response.status);
+ const source=await response.json(),pat=source&&source.pattern;
+ if(source.format!=='groove-brasil-pattern'||!pat||!Array.isArray(pat.tracks))throw Error('Formato de groove não reconhecido.');
+ const beats=Number((pat.meter||'4/4').split('/')[0])||4;
+ const totalBars=Math.max(1,Math.min(64,Number(pat.bars)||1));
+ const stepsPerBar=16,events=Array.from({length:totalBars},()=>[]);
+ const instrument=t=>{
+  if(t.type==='kick'||t.type==='surdo')return'kick';
+  if(t.type==='snare')return'snare';
+  if(t.type==='hat')return Number(t.midiNote)===46?'hhp':'hh';
+  if(t.type==='pand')return Number(t.midiNote)===63||Number(t.midiNote)===64?'conga':'shaker';
+  if(t.type==='tri')return'cowbell';
+  return null;
+ };
+ pat.tracks.forEach(track=>{
+  const inst=instrument(track),pattern=String(track.pattern||'');
+  if(!inst)return;
+  [...pattern].forEach((hit,index)=>{
+   if(hit==='.'||hit==='-'||hit===' ')return;
+   const barIndex=Math.floor(index/stepsPerBar);
+   if(barIndex>=events.length)return;
+   const step=index%stepsPerBar;
+   const base=Math.max(0,Math.min(1,Number(track.volume)||.7));
+   const velocity=Math.max(.08,Math.min(1,base*(hit==='X'?1:.78)));
+   events[barIndex].push({role:'drums',inst,beat:step/(stepsPerBar/beats),len:.1,velocity});
+  });
+ });
+ const data={name:pat.rhythmName||'Forró · Piseiro',group:'Ritmos Brasileiros',bpm:pat.bpm||116,beats,bars:events,sections:[],version:5};
+ midiStyleAdd(data,'midi_repo_forro_piseiro_pattern');
+}catch(error){console.warn('Forró/Piseiro do repositório',error);}
 midiStylesSave();
 if(pin&&pin.isConnected)pStyle(pin);else if(window._lmStylePin&&window._lmStylePin.isConnected)pStyle(window._lmStylePin);
 if(fail)toast(ok+' de '+files.length+' levadas carregadas; '+fail+' falharam. Verifique a conexão.',4500);
