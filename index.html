@@ -1461,9 +1461,9 @@ function playBeat(){
   /* piano */
   const EX=st.ex&&nB===4?st.X.bars[Pl.pos%st.X.bars.length]:null;
   if(st.forroArrangement){
-    const hc=chordAtBeat(chs,k),before=k>0?chordAtBeat(chs,k-1):null;
+    const hc=shiftChord(chordAtBeat(chs,k),Pl.shift,fl),before=k>0?shiftChord(chordAtBeat(chs,k-1),Pl.shift,fl):null;
     if(hc&&hc!=='n'&&(k===0||hc!==before)){
-      let next=nB;for(const x of chs){if(x.b>k&&x.c!==hc){next=Math.min(next,x.b);break;}}
+      let next=nB;for(const x of chs){if(x.b>k&&shiftChord(x.c,Pl.shift,fl)!==hc){next=Math.min(next,x.b);break;}}
       const hold=Math.max(.12,(next-k)*spb*.94);
       getVoicing(hc,S.ext).forEach((m,i)=>pianoNote(m,t+i*.003,hold,.68,tm.piano));
     }
@@ -1496,7 +1496,7 @@ function playBeat(){
     const degrees=nB===3?[0,2,0,1,2,1]:[0,2,0,1,2,1,0,2];
     for(const pos of [k,k+.5]){
       if(pos>=nB)continue;
-      const bc=parseChord(chordAtBeat(chs,pos));if(!bc||bc.nc)continue;
+      const bc=parseChord(shiftChord(chordAtBeat(chs,pos),Pl.shift,fl));if(!bc||bc.nc)continue;
       const q=qInfo(bc.q),degree=degrees[Math.min(degrees.length-1,Math.round(pos*2))]||0;
       const pc=mod12(bc.root+(degree===0?0:degree===1?q.third:q.fifth));
       const near=nearestPc(pc,evs.length?evs[evs.length-1].m:Pl.prevBass,31,43);
