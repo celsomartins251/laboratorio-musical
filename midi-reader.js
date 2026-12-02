@@ -34,7 +34,7 @@ function parse(input,name){
    if(kind===144&&b){const key=ch+':'+a,q=active.get(key)||[];q.push({tick,note:a,velocity:b,channel:ch,program:programs[ch]??0,track:ti});active.set(key,q);}
    else if(kind===128||(kind===144&&!b)){const q=active.get(ch+':'+a);if(q&&q.length){const on=q.shift();ev.push({...on,end:Math.max(tick,on.tick+1),trackName:tname});}}
   }
-  for(const q of active.values())for(const on of q)ev.push({...on,end:on.tick+Math.round(ppq*.25)});
+  for(const q of active.values())for(const on of q)ev.push({...on,end:on.tick+Math.round(ppq*.25),trackName:tname});
   for(const e of ev){if(e.end>max)max=e.end;if(e.tick<min)min=e.tick;}
   tracks.push({name:tname,events:ev});
   p=end;
@@ -68,7 +68,7 @@ function parse(input,name){
  if(!bars.some(b=>b.length))throw Error('O MIDI não contém eventos de notas utilizáveis.');
  const sections=[];const seen=new Set();
  markers.sort((a,b)=>a.tick-b.tick).forEach(m=>{const key=m.label.toLowerCase()+':'+m.tick;if(!seen.has(key)){seen.add(key);sections.push({name:m.label,tick:m.tick,bar:Math.max(0,Math.floor((m.tick-origin)/barTicks))});}});
- return{name:(name||'Arranjo MIDI completo').replace(/\.(mid|midi)$/i,''),tracks:tracks.map((tr,i)=>({index:i,name:tr.name||('Trilha '+(i+1)),events:tr.events.length,instrument:trackInstrument(tr.name)})),bpm:Math.max(30,Math.min(300,Math.round(60000000/tempo))),beats,bars,sections,format:fmt,ppq,tracks:tracks.length,channels:[...new Set(tracks.flatMap(t=>t.events.map(e=>e.channel)))],version:6};
+ return{name:(name||'Arranjo MIDI completo').replace(/\.(mid|midi)$/i,''),trackInfo:tracks.map((tr,i)=>({index:i,name:tr.name||('Trilha '+(i+1)),events:tr.events.length,instrument:trackInstrument(tr.name)})),bpm:Math.max(30,Math.min(300,Math.round(60000000/tempo))),beats,bars,sections,format:fmt,ppq,tracks:tracks.length,channels:[...new Set(tracks.flatMap(t=>t.events.map(e=>e.channel)))],version:6};
 }
 window.LMMidiReader={parse};
 })();
