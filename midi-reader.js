@@ -39,7 +39,7 @@ function parse(input,name){
   tracks.push({name:tname,events:ev});
   p=end;
  }
- const isYamaha=markers.length>0;const trackInstrument=name=>{const n=String(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();if(/surdo\s*2|surdo.*dois|2.*surdo/.test(n))return'surdo2';if(/surdo/.test(n))return'surdo';if(/pandeiro/.test(n))return'pandeiro';if(/tamborim/.test(n))return'tamborim';if(/ganz|ganza/.test(n))return'ganza';if(/shaker|shake|chocalho/.test(n))return'ganza';if(/agog/.test(n))return'agogoHigh';if(/bongo/.test(n))return'bongoHigh';if(/conga/.test(n))return'conga';return null;};
+ const isYamaha=markers.length>0;const trackInstrument=name=>{const n=String(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();if(/zabumba.*grave|grave.*zabumba/.test(n))return'zabumbaGrave';if(/zabumba.*agud|agud.*zabumba/.test(n))return'zabumbaAguda';if(/zabumba.*vareta|vareta.*zabumba/.test(n))return'zabumbaVareta';if(/aro.*caixa|caixa.*aro/.test(n))return'aroCaixa';if(/triangulo.*fechad|fechad.*triangulo/.test(n))return'triangleMute';if(/triangulo.*2|segundo.*triangulo/.test(n))return'triangleOpen2';if(/triangulo/.test(n))return'triangle';if(/surdo\s*2|surdo.*dois|2.*surdo/.test(n))return'surdo2';if(/surdo/.test(n))return'surdo';if(/pandeiro/.test(n))return'pandeiro';if(/tamborim/.test(n))return'tamborim';if(/ganz|ganza/.test(n))return'ganza';if(/shaker|shake|chocalho/.test(n))return'ganza';if(/agog/.test(n))return'agogoHigh';if(/bongo/.test(n))return'bongoHigh';if(/conga/.test(n))return'conga';return null;};
  if(!Number.isFinite(min))throw Error('O MIDI não contém notas.');
  const origin=min;
  const beats=num*4/den,barTicks=ppq*beats;
@@ -51,7 +51,7 @@ function parse(input,name){
   const byChannel={};tr.events.forEach(e=>{(byChannel[e.channel]||(byChannel[e.channel]=[])).push(e.note);});
   for(const e of tr.events){
    const avg=(byChannel[e.channel]||[]).reduce((a,b)=>a+b,0)/Math.max(1,(byChannel[e.channel]||[]).length);
-   const isDr=isYamaha?(e.channel===8||e.channel===9):(/drum|bateria|percuss|kit/.test(nm)||e.channel===9);
+   const isDr=isYamaha?(e.channel===8||e.channel===9):(/drum|bateria|percuss|kit|zabumba|surdo|pandeiro|tamborim|ganz|shaker|chocalho|aro.*caixa|triangulo/.test(nm)||e.channel===9);
    const isBass=isYamaha?e.channel===10:(/bass|baixo/.test(nm)||avg<46);
    const role=isDr?'drums':(isBass?'bass':'piano');
    if(e.tick<origin)continue;
