@@ -1121,9 +1121,9 @@ function pianoSample(m,t,dur,vel){
   const C=Au.ctx,mm=Math.max(21,Math.min(108,Math.round(m))),layer=vel<.45?0:vel<.78?1:2;
   const s=C.createBufferSource(),g=C.createGain(),p=C.createStereoPanner();
   s.buffer=pianoBuf(mm,layer);p.pan.value=Math.max(-.5,Math.min(.5,(mm-60)/45));
-  const G=.3*Math.max(.15,vel),rel=t+dur*1.2+.22;
-  g.gain.setValueAtTime(G,t);g.gain.setValueAtTime(G,rel);g.gain.setTargetAtTime(0,rel,mm<48?.24:.18);
-  s.connect(g);g.connect(p);p.connect(Au.piano);s.start(t);s.stop(rel+1.2);
+  const G=.3*Math.max(.15,vel),rel=t+Math.max(.04,dur);
+  g.gain.setValueAtTime(G,t);g.gain.setValueAtTime(G,rel);g.gain.setTargetAtTime(0,rel,.055);
+  s.connect(g);g.connect(p);p.connect(Au.piano);s.start(t);s.stop(rel+.32);
 }
 /* ---- bateria ---- */
 function brushSweep(t,dur,v,dest){
@@ -1134,38 +1134,40 @@ function brushSweep(t,dur,v,dest){
   s.connect(f);f.connect(g);g.connect(dest||Au.drums);s.start(t,Math.random()*1.5);s.stop(t+dur+.02);
 }
 function stretchBufferPreservePitch(input,speed){
-  if(!input||Math.abs(speed-1)<.001)return input;
-  const frame=2048,hop=1024,radius=Math.min(512,Math.round(input.sampleRate*.008)),searchStep=16;
-  const outLength=Math.max(frame,Math.ceil(input.length/speed)),channels=input.numberOfChannels;
+  if(!input||input.length<4096||Math.abs(speed-1)<.001)return input;
+  /* WSOLA com janelas maiores, busca de alinhamento ampliada e sobreposição suave. */
+  const frame=4096,hop=2048,radius=Math.min(960,Math.round(input.sampleRate*.02)),searchStep=16;
+  const outLength=Math.max(frame,Math.round(input.length/speed)),channels=input.numberOfChannels;
   const output=Au.ctx.createBuffer(channels,outLength,input.sampleRate),weight=new Float32Array(outLength);
-  const source=Array.from({length:channels},(_,c)=>input.getChannelData(c));
-  const target=Array.from({length:channels},(_,c)=>output.getChannelData(c));
+  const source=Array.from({length:channels},(_,ch)=>input.getChannelData(ch));
+  const target=Array.from({length:channels},(_,ch)=>output.getChannelData(ch));
   let outPos=0,previous=0,first=true;
   while(outPos<outLength){
     let chosen=0;
     if(!first){
-      const expected=Math.round(previous+hop*speed);
-      const low=Math.max(0,expected-radius),high=Math.min(input.length-frame,expected+radius);
+      const expected=Math.round(previous+hop*speed),low=Math.max(0,expected-radius),high=Math.min(input.length-frame,expected+radius);
       let best=-Infinity;
       for(let candidate=low;candidate<=high;candidate+=searchStep){
         let cross=0,a2=0,b2=0;
-        for(let j=0;j<hop;j+=4){
-          const a=source[0][previous+hop+j],b=source[0][candidate+j];
-          cross+=a*b;a2+=a*a;b2+=b*b;
-        }
+        for(let j=0;j<hop;j+=8){const x=source[0][previous+hop+j],y=source[0][candidate+j];cross+=x*y;a2+=x*x;b2+=y*y;}
         const score=cross/Math.sqrt(a2*b2+1e-12);
         if(score>best){best=score;chosen=candidate;}
       }
       if(best===-Infinity)chosen=Math.max(0,Math.min(input.length-frame,expected));
     }
     for(let j=0;j<frame&&outPos+j<outLength;j++){
-      const w=.5-.5*Math.cos(2*Math.PI*j/frame),oi=outPos+j,si=chosen+j;
-      weight[oi]+=w;
-      for(let c=0;c<channels;c++)target[c][oi]+=source[c][si]*w;
+      let w=1;
+      if(first&&j>=frame-hop)w=.5+.5*Math.cos(Math.PI*(j-(frame-hop))/hop);
+      else if(!first&&j<hop)w=.5-.5*Math.cos(Math.PI*j/hop);
+      else if(j>=frame-hop)w=.5+.5*Math.cos(Math.PI*(j-(frame-hop))/hop);
+      const oi=outPos+j,si=Math.min(input.length-1,chosen+j);weight[oi]+=w;
+      for(let ch=0;ch<channels;ch++)target[ch][oi]+=source[ch][si]*w;
     }
     previous=chosen;first=false;outPos+=hop;
   }
-  for(let i=0;i<outLength;i++)if(weight[i]>.00001)for(let c=0;c<channels;c++)target[c][i]/=weight[i];
+  for(let i=0;i<outLength;i++)if(weight[i]>.00001)for(let ch=0;ch<channels;ch++)target[ch][i]/=weight[i];
+  const fade=Math.min(Math.round(input.sampleRate*.006),Math.floor(outLength/4));
+  for(let i=0;i<fade;i++){const g=(fade-i)/fade,at=outLength-fade+i;for(let ch=0;ch<channels;ch++)target[ch][at]*=g;}
   return output;
 }
 function drum(inst,t,v,kit){
@@ -1290,14 +1292,14 @@ function sfPlay(slot,key,midi,t,dur,vel,drumChannel){
   if(!zs.length)return false;
   let miss=false;for(const z of zs)if(!sf.cache[z.s]){if(sf.cache[z.s]!==null)sfSample(sf,z.s).catch(()=>{});miss=true;}
   if(miss)return false;
-  const C=Au.ctx,dest=slot==='drums'?(drumChannel&&Au[drumChannel]?Au[drumChannel]:Au.sfDr):Au[slot],keyOff=slot!=='drums',tOff=t+(slot==='piano'?dur*1.3+.2:Math.max(.08,dur));
+  const C=Au.ctx,dest=slot==='drums'?(drumChannel&&Au[drumChannel]?Au[drumChannel]:Au.sfDr):Au[slot],keyOff=slot!=='drums',tOff=t+(slot==='piano'?Math.max(.04,dur):Math.max(.08,dur));
   for(const z of zs){
     const buf=sf.cache[z.s],sh=sf.shdr[z.s],src=C.createBufferSource();src.buffer=buf;
     const root=z.root>=0?z.root:(sh.pitch>127?60:sh.pitch);
     src.playbackRate.value=Math.pow(2,((midi-root)*z.scale+z.coarse*100+z.fine+sh.corr)/1200)*(sh.rate/buf.sampleRate);
     const loop=z.mode===1||z.mode===3;
     if(loop){const ls=(sh.sLoop+z.lsO-sh.start)/buf.sampleRate,le=(sh.eLoop+z.leO-sh.start)/buf.sampleRate;if(le>ls+.001&&le<=buf.duration+.001){src.loop=true;src.loopStart=Math.max(0,ls);src.loopEnd=le;}}
-    const tc=x=>Math.pow(2,x/1200),del=tc(z.delay),at=Math.max(.003,tc(z.att)),ho=tc(z.hold),dc=tc(z.dec),rl=Math.min(6,Math.max(.03,tc(z.rel)));
+    const tc=x=>Math.pow(2,x/1200),del=tc(z.delay),at=Math.max(.003,tc(z.att)),ho=tc(z.hold),dc=tc(z.dec),rl=slot==='piano'?Math.min(.12,Math.max(.025,tc(z.rel))):Math.min(6,Math.max(.03,tc(z.rel)));
     const S=Math.pow(10,-Math.min(1440,Math.max(0,z.sus))/200),peak=SF_TRIM[slot]*Math.pow(10,-Math.max(0,z.att0)/200)*(slot==='drums'?Math.pow(v,1.4):v*v);
     const env=C.createGain(),t1=t+del,t2=t1+at+ho;
     env.gain.setValueAtTime(0,t);env.gain.setValueAtTime(0,t1);env.gain.linearRampToValueAtTime(peak,t1+at);env.gain.setValueAtTime(peak,t2);
@@ -1497,6 +1499,7 @@ function playBeat(){
   }
   const bi=Pl.seq[Pl.pos],nB=st.forceMeter?beatsOfSig(st.forceMeter):beatsOfSig(sigAt(song,bi)),k=Pl.beat;
   const chs=resolveChords(song,bi),fl=useFlats(song.key,Pl.shift);
+  const chordLimitBeats=beat=>{const base=shiftChord(chordAtBeat(chs,beat),Pl.shift,fl);for(const x of chs){if(x.b>beat+1e-6&&shiftChord(x.c,Pl.shift,fl)!==base)return Math.max(.06,x.b-beat);}return Math.max(.06,nB-beat);};
   const cur=shiftChord(chordAtBeat(chs,k),Pl.shift,fl);
   let nxtRaw;
   if(k+1<nB)nxtRaw=chordAtBeat(chs,k+1);else{const nb=Pl.seq[(Pl.pos+1)%Pl.seq.length];nxtRaw=resolveChords(song,nb)[0].c;if(Pl.pos+1>=Pl.seq.length&&Pl.chorus+1>=S.reps&&S.reps<21)nxtRaw=cur;}
@@ -1520,12 +1523,12 @@ function playBeat(){
     if(cp&&!cp.nc){
       for(const h of EX.rh.filter(h=>Math.floor(h[0])===k)){
         const at=t+(h[0]-k)*spb,hc=shiftChord(chordAtBeat(chs,h[0]),Pl.shift,fl);if(hc==='n')continue;
-        const vel=.55+Pl.rnd()*.2,dur=h[1]*spb*.95;
+        const vel=.55+Pl.rnd()*.2,dur=Math.min(h[1]*.92,chordLimitBeats(h[0])*.90)*spb;
         getVoicing(hc,S.ext).forEach((m,i)=>pianoNote(m,at+i*.003,dur,vel,tm.piano));
       }
       for(const h of EX.lh.filter(h=>Math.floor(h[0])===k)){
         const at=t+(h[0]-k)*spb,hp=parseChord(shiftChord(chordAtBeat(chs,h[0]),Pl.shift,fl));if(!hp||hp.nc)continue;
-        pianoNote(nearestPc(hp.bass!=null?hp.bass:hp.root,48,43,54),at,h[1]*spb*.95,.6+Pl.rnd()*.15,tm.piano);
+        pianoNote(nearestPc(hp.bass!=null?hp.bass:hp.root,48,43,54),at,Math.min(h[1]*.92,chordLimitBeats(h[0])*.90)*spb,.6+Pl.rnd()*.15,tm.piano);
       }
     }
   }else if(cp&&!cp.nc&&st.c4.length){
@@ -1534,7 +1537,7 @@ function playBeat(){
     for(const h of hits){
       const off=h[0]-k,at=t+swingMap(off,sw)*spb;
       const hc=shiftChord(chordAtBeat(chs,h[0]),Pl.shift,fl);if(hc==='n')continue;
-      const vo=getVoicing(hc,S.ext),vel=.55+Pl.rnd()*.25,dur=h[1]*spb*.92;
+      const vo=getVoicing(hc,S.ext),vel=.55+Pl.rnd()*.25,dur=Math.min(h[1]*.92,chordLimitBeats(h[0])*.90)*spb;
       vo.forEach((m,i)=>pianoNote(m,at+(tm.piano==='guitar'?i*.011:i*.003),dur,vel,tm.piano));
     }
   }
@@ -1577,7 +1580,7 @@ function playBeat(){
   /* bateria */
   const dp=EX?EX.dr:(nB===3?st.d3:st.d4),kk=nB===3?k:k%4;
   for(const [inst,off,v] of dp){if(Math.floor(off)!==kk)continue;const at=t+swingMap(off-kk,sw)*spb;drum(inst,at,v*(.9+Pl.rnd()*.2),tm.kit);}
-  if(st.midi&&st.midiBars&&st.midiBars.length){const midiBarIndex=midiPlaybackBar(st,song,bi),mb=st.midiBars[midiBarIndex]||[],ratio=nB/(st.midiBeats||4);for(const ev of mb){const beat=ev.beat*ratio;if(beat<k||beat>=k+1)continue;const at=t+(beat-k)*spb,dur=Math.max(.045,ev.len*ratio*spb),vel=ev.velocity||.65;if(ev.role==='drums')drum(ev.inst,at,vel,tm.kit);else if(ev.role==='bass')bassNote(ev.note,at,dur,vel,tm.bass);else pianoNote(ev.note,at,dur,vel,tm.piano);}}
+  if(st.midi&&st.midiBars&&st.midiBars.length){const midiBarIndex=midiPlaybackBar(st,song,bi),mb=st.midiBars[midiBarIndex]||[],ratio=nB/(st.midiBeats||4);for(const ev of mb){const beat=ev.beat*ratio;if(beat<k||beat>=k+1)continue;const at=t+(beat-k)*spb,rawDur=Math.max(.045,ev.len*ratio*spb),dur=ev.role==='piano'?Math.min(rawDur,chordLimitBeats(beat)*.90*spb):rawDur,vel=ev.velocity||.65;if(ev.role==='drums')drum(ev.inst,at,vel,tm.kit);else if(ev.role==='bass')bassNote(ev.note,at,dur,vel,tm.bass);else pianoNote(ev.note,at,dur,vel,tm.piano);}}
   /* Em compassos de virada, a ausência de notas MIDI de acompanhamento não pode cortar a harmonia. Mantém o acorde e o baixo do arranjo até o fim do compasso. */
   if(st.midi&&st.midiBars&&st.midiBars.length&&k===0&&cp&&!cp.nc&&!st.forroArrangement){const mb=st.midiBars[Pl.pos%st.midiBars.length]||[],hasPiano=mb.some(e=>e.role==='piano'),hasBass=mb.some(e=>e.role==='bass'),hold=Math.max(.12,nB*spb*.94);if(!hasPiano)getVoicing(cur,S.ext).forEach((m,i)=>pianoNote(m,t+i*.003,hold,.68,tm.piano));if(!hasBass)bassNote(nearestPc(cp.bass!=null?cp.bass:cp.root,36,31,42),t,hold,.78,tm.bass);}
   /* Clave son 2–3: dois ataques no primeiro compasso e três no segundo. */
