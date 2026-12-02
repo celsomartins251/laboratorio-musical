@@ -3212,7 +3212,7 @@ s.addEventListener('click',go);setTimeout(go,2600);})();</script><script>(functi
  document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible'){
    keepScreenOn();
-   if(window.Pl&&Pl.on&&window.Au&&Au.ctx&&Au.ctx.state==='suspended')Au.ctx.resume().catch(()=>{});
+   if(typeof Pl!=='undefined'&&Pl.on&&typeof Au!=='undefined'&&Au.ctx&&Au.ctx.state==='suspended')Au.ctx.resume().catch(()=>{});
   }else{
    try{if(typeof save==='function')save();}catch(e){}
   }
