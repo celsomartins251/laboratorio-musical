@@ -17,7 +17,7 @@ function parse(input,name){
   while(p<end){
    tick+=vl(end);if(p>=end)break;let st=u[p];if(st<128){if(!run)throw Error('Status MIDI ausente.');st=run;}else p++;
    if(st===255){
-    run=0;const typ=u[p++],len=vl(end),at=p;p+=len;
+    run=0;const typ=u[p++];if(typ===47&&p>=end)break;const len=vl(end),at=p;p+=len;
     if(typ===3)tname=utf8(at,len);
     if(typ===81&&len===3)tempo=(u[at]<<16)|(u[at+1]<<8)|u[at+2];
     if(typ===88&&len>=2){num=u[at];den=Math.pow(2,u[at+1]);}
