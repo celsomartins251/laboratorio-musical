@@ -1492,15 +1492,28 @@ function playBeat(){
   /* baixo */
   let evs;
   if(st.forroArrangement){
+    /* Baixo do Piseiro: os ataques acompanham os quatro ataques do bumbo
+       do MIDI original (tempos 2, 2&, 4 e 4&), com raízes nos tempos 1 e 3.
+       A bateria não é recriada nem modificada; o baixo apenas se encaixa nela. */
     evs=[];
-    const degrees=nB===3?[0,2,0,1,2,1]:[0,2,0,1,2,1,0,2];
-    for(const pos of [k,k+.5]){
-      if(pos>=nB)continue;
-      const bc=parseChord(shiftChord(chordAtBeat(chs,pos),Pl.shift,fl));if(!bc||bc.nc)continue;
-      const q=qInfo(bc.q),degree=degrees[Math.min(degrees.length-1,Math.round(pos*2))]||0;
-      const pc=mod12(bc.root+(degree===0?0:degree===1?q.third:q.fifth));
+    const groove=[
+      {beat:0,degree:0,len:.82,v:.94},
+      {beat:1,degree:0,len:.42,v:.90},
+      {beat:1.5,degree:2,len:.38,v:.78},
+      {beat:2,degree:0,len:.78,v:.92},
+      {beat:3,degree:0,len:.42,v:.90},
+      {beat:3.5,degree:2,len:.38,v:.78}
+    ];
+    for(const hit of groove){
+      if(Math.floor(hit.beat)!==k)continue;
+      const bc=parseChord(shiftChord(chordAtBeat(chs,hit.beat),Pl.shift,fl));
+      if(!bc||bc.nc)continue;
+      const q=qInfo(bc.q);
+      const root=hit.degree===0&&bc.bass!=null?bc.bass:bc.root;
+      const interval=hit.degree===0?0:(hit.degree===1?q.third:(q.fifth??7));
+      const pc=mod12(root+interval);
       const near=nearestPc(pc,evs.length?evs[evs.length-1].m:Pl.prevBass,31,43);
-      evs.push({off:pos-k,m:near,len:.43,v:degree===0?.9:.76});
+      evs.push({off:hit.beat-k,m:near,len:hit.len,v:hit.v});
     }
   }else if(EX){evs=[];
     for(const h of EX.bs.filter(h=>Math.floor(h[0])===k)){
