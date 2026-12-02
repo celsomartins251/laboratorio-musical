@@ -814,7 +814,8 @@ const styleById=id=>STYLES.find(s=>s.id===id)||STYLES[0];
 const MIDI_STORE='lm.midi.styles.v1';
 function configureRepositoryMidiStyle(s){if(!s)return s;if(s.id==='midi_repo_extra_07'){s.g='Ritmos Brasileiros';s.n='Guarânia (origem paraguaia)';s.full=s.g+'-'+s.n;s.midi=true;s.midiBeats=3;}if(s.id==='midi_repo_forro_piseiro'){s.g='Ritmos Brasileiros';s.n='Forró · Piseiro';s.full=s.g+'-'+s.n;s.midi=true;s.midiBeats=4;s.forroArrangement=true;s.piano='piano';s.bass='electric';s.kit='kit';s.bk='midi';s.sw=.5;s.c4=[];s.c3=[];s.d4=[];s.d3=[];}if(s.id==='midi_repo_rockblocks'){s.g='Ritmos Brasileiros';s.n='Samba Rápido';s.full=s.g+'-'+s.n;s.piano='piano';s.bass='electric';s.bk='samba';s.sw=.5;s.c4=[[[0,1.8],[2,1.8]]];s.c3=[[[0,1.4]]];}return s;}
 function midiStyleAdd(d,id){const sid=id||('midi_'+Date.now().toString(36));const found=STYLES.find(s=>s.id===sid);const group=d.group||'Ritmos Brasileiros',name=d.name||'Levada MIDI';if(found){found.g=group;found.n=name;found.full=group+'-'+name;found.bpm=d.bpm||found.bpm||120;found.midi=true;found.midiBeats=d.beats||found.midiBeats||4;if(Array.isArray(d.bars)&&d.bars.length)found.midiBars=d.bars;if(Array.isArray(d.sections))found.midiSections=d.sections;if(Array.isArray(d.trackInfo))found.midiTracks=d.trackInfo;found.midiVersion=d.version||1;return configureRepositoryMidiStyle(found);}const s={id:sid,g:group,n:name,full:group+'-'+name,bpm:d.bpm||120,sw:.5,piano:'piano',bass:'electric',kit:'kit',bk:'midi',d4:[],d3:[],c4:[],c3:[],midi:true,hidden:sid==='midi_repo_app_levadas',midiBeats:d.beats||4,midiBars:d.bars||[],midiSections:d.sections||[],midiTracks:d.trackInfo||[],midiVersion:d.version||1};STYLES.push(configureRepositoryMidiStyle(s));return s;}
-function midiStylesLoad(){if(window._lmMidiLoaded)return;window._lmMidiLoaded=true;try{const saved=JSON.parse(localStorage.getItem(MIDI_STORE)||'[]').filter(x=>!['midi_repo_app_levadas','midi_repo_forro_piseiro','midi_repo_forro_piseiro_audio','midi_repo_forro_piseiro_pattern'].includes(x.id));saved.forEach(x=>midiStyleAdd(x.data,x.id));STYLES.forEach(configureRepositoryMidiStyle);const mambo=STYLES.find(s=>s.id==='midi_repo_mambo'),salsa=STYLES.find(s=>s.id==='midi_repo_salsa');if(mambo)mambo.bpm=180;if(salsa)salsa.bpm=160;if(P.song&&P.song.style==='midi_repo_app_levadas'){P.song.style='midi_repo_mambo';P.song.bpm=180;}else if(P.song&&P.song.style==='midi_repo_mambo')P.song.bpm=180;else if(P.song&&P.song.style==='midi_repo_salsa')P.song.bpm=160;midiStylesSave();}catch(e){console.warn('MIDI salvo',e);}}
+function ensureChoroStyles(){const loop=[[{role:'drums',inst:'pandeiroLoop',beat:0,len:2,velocity:.96}]],choro=[[{role:'drums',inst:'pandeiroLoop',beat:0,len:2,velocity:.96},{role:'drums',inst:'shaker',beat:.5,len:.12,velocity:.26},{role:'drums',inst:'shaker',beat:1.5,len:.12,velocity:.26},{role:'drums',inst:'surdo',beat:1,len:.22,velocity:.62}]];const a=midiStyleAdd({name:'Loop de Pandeiro',group:'Choro',bpm:60,beats:2,bars:loop,version:7},'midi_repo_pandeiro_loop'),b=midiStyleAdd({name:'Choro',group:'Choro',bpm:60,beats:2,bars:choro,version:7},'midi_repo_choro');a.forceMeter=b.forceMeter=[2,4];}
+function midiStylesLoad(){if(window._lmMidiLoaded)return;window._lmMidiLoaded=true;try{const saved=JSON.parse(localStorage.getItem(MIDI_STORE)||'[]').filter(x=>!['midi_repo_app_levadas','midi_repo_forro_piseiro','midi_repo_forro_piseiro_audio','midi_repo_forro_piseiro_pattern'].includes(x.id));saved.forEach(x=>midiStyleAdd(x.data,x.id));ensureChoroStyles();STYLES.forEach(configureRepositoryMidiStyle);const mambo=STYLES.find(s=>s.id==='midi_repo_mambo'),salsa=STYLES.find(s=>s.id==='midi_repo_salsa');if(mambo)mambo.bpm=180;if(salsa)salsa.bpm=160;if(P.song&&P.song.style==='midi_repo_app_levadas'){P.song.style='midi_repo_mambo';P.song.bpm=180;}else if(P.song&&P.song.style==='midi_repo_mambo')P.song.bpm=180;else if(P.song&&P.song.style==='midi_repo_salsa')P.song.bpm=160;midiStylesSave();}catch(e){console.warn('MIDI salvo',e);}}
 function midiStylesSave(){const a=STYLES.filter(s=>s.midi).map(s=>({id:s.id,data:{name:s.n,group:s.g,bpm:s.bpm,beats:s.midiBeats,bars:s.midiBars,sections:s.midiSections||[],trackInfo:s.midiTracks||[],version:s.midiVersion||1}}));try{localStorage.setItem(MIDI_STORE,JSON.stringify(a));}catch(e){toast('Armazenamento local cheio: não foi possível guardar a levada MIDI.');}}
 function midiImportData(d,id){const s=midiStyleAdd(d,id);midiStylesSave();toast('Levada adicionada: '+s.n,3000);return s;}
 async function midiLoadRepository(pin){
@@ -942,21 +943,21 @@ function auInit(){
   const lim=C.createDynamicsCompressor();lim.threshold.value=LOUD.lim;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.001;lim.release.value=.09;Au.mk.connect(lim);/* saída final: ganho de segurança + soft clip (arredonda picos em vez de cortar, evita "rachar") */
   Au.out=C.createGain();Au.out.gain.value=.92;const ws=C.createWaveShaper();{const n=2048,cv=new Float32Array(n),k=.75;for(let i=0;i<n;i++){const x=i/(n-1)*2-1,ax=Math.abs(x);cv[i]=ax<=k?x:Math.sign(x)*(k+(1-k)*Math.tanh((ax-k)/(1-k)));}ws.curve=cv;try{ws.oversample='4x';}catch(e){}}
   lim.connect(Au.out);Au.out.connect(ws);ws.connect(C.destination);
-  Au.an={};['piano','bass','drums','bongo','conga','tamborim','surdo','surdo2','pandeiro','ganza','shaker','agogo','click'].forEach(k=>{const g=C.createGain();g.connect(Au.master);Au[k]=g;const a=C.createAnalyser();a.fftSize=512;g.connect(a);Au.an[k]=a;});
+  Au.an={};['piano','bass','drums','bongo','conga','tamborim','surdo','surdo2','pandeiro','ganza','shaker','agogo','zabumbaGrave','zabumbaAguda','zabumbaVareta','aroCaixa','triangle','click'].forEach(k=>{const g=C.createGain();g.connect(Au.master);Au[k]=g;const a=C.createAnalyser();a.fftSize=512;g.connect(a);Au.an[k]=a;});
   Au.sfDr=C.createGain();Au.sfDr.gain.value=1.7;const dcomp=C.createDynamicsCompressor();dcomp.threshold.value=-8;dcomp.knee.value=10;dcomp.ratio.value=5;dcomp.attack.value=.003;dcomp.release.value=.16;Au.sfDr.connect(dcomp);dcomp.connect(Au.drums);
   Au.conv=C.createConvolver();
   const len=Math.floor(C.sampleRate*1.8),ir=C.createBuffer(2,len,C.sampleRate);
   for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch),pre=Math.floor(C.sampleRate*.014);let y=0;for(let i=pre;i<len;i++){const u=(i-pre)/len;y+=((Math.random()*2-1)-y)*(.55-.47*Math.min(1,u*1.3));d[i]=y*Math.pow(1-u,3)*(u<.01?u/.01:1)*2.2;}}
   Au.conv.buffer=ir;Au.wet=C.createGain();Au.conv.connect(Au.wet);Au.wet.connect(Au.master);
-  Au.sendP=C.createGain();Au.sendD=C.createGain();Au.piano.connect(Au.sendP);['drums','bongo','conga','tamborim','surdo','surdo2','pandeiro','ganza','shaker','agogo'].forEach(k=>Au[k].connect(Au.sendD));Au.sendP.connect(Au.conv);Au.sendD.connect(Au.conv);
+  Au.sendP=C.createGain();Au.sendD=C.createGain();Au.piano.connect(Au.sendP);['drums','bongo','conga','tamborim','surdo','surdo2','pandeiro','ganza','shaker','agogo','zabumbaGrave','zabumbaAguda','zabumbaVareta','aroCaixa','triangle'].forEach(k=>Au[k].connect(Au.sendD));Au.sendP.connect(Au.conv);Au.sendD.connect(Au.conv);
   const nl=C.sampleRate*2,nb=C.createBuffer(1,nl,C.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nl;i++)nd[i]=Math.random()*2-1;Au.noise=nb;
-  buildDrumSamples();setTimeout(pianoPrewarm,300);
+  buildDrumSamples();Au.sampleLoadPromise=loadInstrumentSamples();setTimeout(pianoPrewarm,300);
   applyMix();return C;
 }
 function applyMix(){
   if(!Au.ctx)return;const m=S.mix,t=Au.ctx.currentTime,e=k=>S.solo?(S.solo===k?1:0):(S.mute&&S.mute[k]?0:1);
   Au.piano.gain.setTargetAtTime(m.piano*e('piano'),t,.02);Au.bass.gain.setTargetAtTime(m.bass*1.1*e('bass'),t,.02);Au.drums.gain.setTargetAtTime(m.drums*1.15*e('drums'),t,.02);
-  ['bongo','conga','tamborim','surdo','surdo2','pandeiro','ganza','shaker','agogo'].forEach(k=>Au[k].gain.setTargetAtTime((m[k]??.8)*e(k),t,.02));
+  ['bongo','conga','tamborim','surdo','surdo2','pandeiro','ganza','shaker','agogo','zabumbaGrave','zabumbaAguda','zabumbaVareta','aroCaixa','triangle'].forEach(k=>{if(Au[k])Au[k].gain.setTargetAtTime((m[k]??.8)*e(k),t,.02);});
   Au.click.gain.setTargetAtTime(m.click*e('click'),t,.02);Au.wet.gain.setTargetAtTime(m.reverb*.9,t,.02);
   Au.sendP.gain.value=.40;Au.sendD.gain.value=.22;
 }
@@ -1102,6 +1103,7 @@ function buildDrumSamples(){
   Au.ds={ride:[0,1,2].map(()=>dBuf(dspRide(sr))),hh:[0,1].map(()=>dBuf(dspHat(sr))),hhp:dBuf(dspHatPed(sr)),kick:dBuf(dspKick(sr)),snare:[0,1].map(()=>dBuf(dspSnare(sr))),rim:dBuf(dspRim(sr))};
 }
 const pick=a=>a[Math.floor(Math.random()*a.length)];
+async function loadInstrumentSamples(){const files={tamborim:'Tamborim.wav',surdo:'Surdo .wav',aroCaixa:'Aro_Caixa.wav',zabumbaGrave:'Zabumba_Grave.wav',zabumbaAguda:'Zabumba_Aguda.wav',zabumbaVareta:'Zabumba_Vareta.wav',pandeiroLoop:'Pandeiro_de_Choro_60.wav',triangleOpen:'Triângulo_Aberto1.wav',triangleOpen2:'Triângulo_Triangulo_aberto_2.wav',triangleClosed:'Triângulo_fechado.wav'};Au.sampleBuffers={};await Promise.all(Object.entries(files).map(async([k,file])=>{try{const r=await fetch('./'+encodeURIComponent(file));if(!r.ok)throw Error('HTTP '+r.status);Au.sampleBuffers[k]=await Au.ctx.decodeAudioData(await r.arrayBuffer());}catch(e){console.warn('Timbre WAV não carregado:',file,e);}}));}
 function playS(buf,t,gain,lp,rate,dest){
   const C=Au.ctx,s=C.createBufferSource(),g=C.createGain();s.buffer=buf;s.playbackRate.value=rate||1;g.gain.value=gain;
   if(lp){const f=C.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;f.Q.value=.4;s.connect(f);f.connect(g);}else s.connect(g);
@@ -1135,6 +1137,8 @@ function drum(inst,t,v,kit){
   if(kit==='none')return;
   if(kit==='perc'){if(inst==='ride'||inst==='hh')inst='shaker';else if(['snare','hhp'].includes(inst))return;}
   const bus=drumBus(inst),C=Au.ctx,D=Au[bus]||Au.drums,S=Au.ds;
+  if(inst==='pandeiroLoop'){const b=Au.sampleBuffers&&Au.sampleBuffers.pandeiroLoop;if(b){const src=C.createBufferSource(),g=C.createGain();src.buffer=b;src.playbackRate.value=Math.max(.5,Math.min(2,(Pl.bpm||60)/60));g.gain.value=.9*v;src.connect(g);g.connect(Au.pandeiro);src.start(t);return;}return;}
+  const sampleKey=({triangle:'triangleOpen',triangleMute:'triangleClosed',triangleOpen2:'triangleOpen2'})[inst]||inst,sample=Au.sampleBuffers&&Au.sampleBuffers[sampleKey];if(sample){playS(sample,t,(inst==='pandeiro'?.65:.78)*v,0,1,D);return;}
   if(typeof kit==='string'&&kit.startsWith('sf:')){if(sfDrumPlay(inst,kit,t,v))return;kit='kit';}
   if(kit==='brush'){
     if(inst==='ride'){brushSweep(t,.22,.24*v,D);return;}
@@ -1275,7 +1279,7 @@ function sfPlay(slot,key,midi,t,dur,vel,drumChannel){
   }
   return true;
 }
-function drumBus(inst){if(inst==='bongoHigh'||inst==='bongoLow')return'bongo';if(inst==='conga'||inst==='congaOpen'||inst==='congaLow')return'conga';if(inst==='tamborim')return'tamborim';if(inst==='surdo')return'surdo';if(inst==='surdo2')return'surdo2';if(inst==='pandeiro')return'pandeiro';if(inst==='ganza')return'ganza';if(inst==='shaker')return'shaker';if(inst==='agogoHigh'||inst==='agogoLow')return'agogo';return'drums';}
+function drumBus(inst){if(inst==='bongoHigh'||inst==='bongoLow')return'bongo';if(inst==='conga'||inst==='congaOpen'||inst==='congaLow')return'conga';if(inst==='pandeiroLoop')return'pandeiro';if(inst==='zabumbaGrave')return'zabumbaGrave';if(inst==='zabumbaAguda')return'zabumbaAguda';if(inst==='zabumbaVareta')return'zabumbaVareta';if(inst==='aroCaixa')return'aroCaixa';if(inst==='triangle'||inst==='triangleMute'||inst==='triangleOpen2')return'triangle';if(inst==='tamborim')return'tamborim';if(inst==='surdo')return'surdo';if(inst==='surdo2')return'surdo2';if(inst==='pandeiro')return'pandeiro';if(inst==='ganza')return'ganza';if(inst==='shaker')return'shaker';if(inst==='agogoHigh'||inst==='agogoLow')return'agogo';return'drums';}
 function sfDrumPlay(inst,key,t,v){
   const ns=SF_DRUM[inst];if(!ns)return false;
   const vv=Math.min(1,.35+.65*v),bus=drumBus(inst);
@@ -1436,7 +1440,7 @@ function startPlayback(song,startBar){
   let seq=expand(song);if(!seq.length)return false;
   if(P.loop&&P.loopOn&&P.loop.a>=0&&P.loop.b>=0){const A=Math.min(P.loop.a,P.loop.b),B=Math.max(P.loop.a,P.loop.b);const fs=seq.filter(x=>x>=A&&x<=B);if(fs.length)seq=fs;}
   Pl.fullSeq=expand(song);Pl.song=song;Pl.seq=seq;Pl.pos=Math.max(0,seq.indexOf(startBar));Pl.beat=0;Pl.chorus=0;Pl.bpm=song.bpm;Pl.shift=0;
-  Pl.count=countBars()*beatsOfSig(sigAt(song,seq[Pl.pos]));Pl.countBeat=0;Pl.nBcount=beatsOfSig(sigAt(song,seq[Pl.pos]));
+  const startStyle=styleById(song.style),startBeats=startStyle.forceMeter?beatsOfSig(startStyle.forceMeter):beatsOfSig(sigAt(song,seq[Pl.pos]));Pl.count=countBars()*startBeats;Pl.countBeat=0;Pl.nBcount=startBeats;
   Pl.t=Au.ctx.currentTime+.15;Pl.q=[];Pl.rnd=makeRnd(Date.now()&0xffff);Pl.prevBass=36;Pl.seg=0;Pl.lastChord=null;Pl.pat=null;Pl.ending=false;Pl.on=true;
   Pl.midiPlay=null;Pl.base=0;Pl.tempoStep=[0,2,4,6,10][S.pracTempo]||0;Pl.shiftMode=S.pracTrans;
   Pl.timer=setInterval(schedule,25);
@@ -1456,7 +1460,7 @@ function playBeat(){
     const f=Pl.finalChord;if(f&&!parseChord(f).nc){getVoicing(f,S.ext).forEach(m=>pianoNote(m,t,1.8,.8,tm.piano));const p=parseChord(f);bassNote(nearestPc(p.root,40,28,43),t,1.5,.9,tm.bass);}
     drum('ride',t,.8,tm.kit);drum('kick',t,.6,tm.kit);Pl.q.push({t:t+spb*1.6,type:'end'});Pl.on=false;clearInterval(Pl.timer);return;
   }
-  const bi=Pl.seq[Pl.pos],nB=beatsOfSig(sigAt(song,bi)),k=Pl.beat;
+  const bi=Pl.seq[Pl.pos],nB=st.forceMeter?beatsOfSig(st.forceMeter):beatsOfSig(sigAt(song,bi)),k=Pl.beat;
   const chs=resolveChords(song,bi),fl=useFlats(song.key,Pl.shift);
   const cur=shiftChord(chordAtBeat(chs,k),Pl.shift,fl);
   let nxtRaw;
@@ -1567,7 +1571,7 @@ const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelecto
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const LSK='reallab.v1';
-const DEF={theme:'dark',font:'serif',minorM:false,showPos:true,hiMarks:true,inst:0,mix:{piano:1,bass:.8,drums:1,bongo:.8,conga:.8,tamborim:.8,surdo:.8,surdo2:.8,pandeiro:.8,ganza:.8,shaker:.8,agogo:.8,reverb:.2,click:1},tim:{piano:null,bass:null,kit:null},mute:{},solo:null,sf:{name:'',size:0,keep:false},ext:true,countIn:1,click1:'digital1',click2:'digital2',diag:'off',metro:false,pracTempo:0,pracTrans:0,reps:3};
+const DEF={theme:'dark',font:'serif',minorM:false,showPos:true,hiMarks:true,inst:0,mix:{piano:1,bass:.8,drums:1,bongo:.8,conga:.8,tamborim:.8,surdo:.8,surdo2:.8,pandeiro:.8,ganza:.8,shaker:.8,agogo:.8,zabumbaGrave:.8,zabumbaAguda:.8,zabumbaVareta:.8,aroCaixa:.8,triangle:.8,reverb:.2,click:1},tim:{piano:null,bass:null,kit:null},mute:{},solo:null,sf:{name:'',size:0,keep:false},ext:true,countIn:1,click1:'digital1',click2:'digital2',diag:'off',metro:false,pracTempo:0,pracTrans:0,reps:3};
 let DB={songs:[],playlists:[],uid:1,seeded:false};
 let S=JSON.parse(JSON.stringify(DEF));
 let saveTimer=null;
@@ -2179,8 +2183,8 @@ let mixRaf=0;
 const MCH=[['piano','PIANO','#d6b06a'],['bass','BAIXO','#c98a5a'],['drums','BATERIA','#9fb7a5'],['bongo','BONGÔ','#c99b68'],['conga','CONGA','#d28a62'],['tamborim','TAMBORIM','#d6b06a'],['surdo','SURDO','#a9825b'],['shaker','OVINHO','#b8a16e'],['agogo','AGOGÔ','#a9b28a'],['click','CLIQUE','#9aa7c7'],['reverb','REVERB','#b79ad0']];
 function mixerChannels(){
  const st=P.song&&styleById(P.song.style),found=new Set();
- if(st&&st.midiBars)st.midiBars.forEach(bar=>bar.forEach(ev=>{if(ev.role==='drums'&&ev.inst)found.add(ev.inst);}));
- const defs={pandeiro:['pandeiro','PANDEIRO','#c49a68'],ganza:['ganza','GANZÁ','#b8a16e'],surdo2:['surdo2','SURDO 2','#98734f']};
+ if(st&&st.midiBars)st.midiBars.forEach(bar=>bar.forEach(ev=>{if(ev.role==='drums'&&ev.inst)found.add(ev.inst==='pandeiroLoop'?'pandeiro':ev.inst);}));
+ const defs={pandeiro:['pandeiro','PANDEIRO','#c49a68'],ganza:['ganza','GANZÁ','#b8a16e'],surdo2:['surdo2','SURDO 2','#98734f'],zabumbaGrave:['zabumbaGrave','ZABUMBA GRAVE','#98734f'],zabumbaAguda:['zabumbaAguda','ZABUMBA AGUDA','#c49a68'],zabumbaVareta:['zabumbaVareta','ZABUMBA VARETA','#b8a16e'],aroCaixa:['aroCaixa','ARO DE CAIXA','#9fb7a5'],triangle:['triangle','TRIÂNGULO','#d6b06a']};
  const present=[];for(const k of Object.keys(defs))if(found.has(k)){const d=defs[k];present.push(d);}
  return MCH.concat(present);
 }
