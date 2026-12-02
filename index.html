@@ -1172,7 +1172,7 @@ function drum(inst,t,v,kit){
   if(kit==='none')return;
   if(kit==='perc'){if(inst==='ride'||inst==='hh')inst='shaker';else if(['snare','hhp'].includes(inst))return;}
   const bus=drumBus(inst),C=Au.ctx,D=Au[bus]||Au.drums,S=Au.ds;
-  if(inst==='pandeiroLoop'){const b=Au.sampleBuffers&&Au.sampleBuffers.pandeiroLoop;if(b){const speed=Math.max(.5,Math.min(2,(Pl.bpm||60)/60)),key=Math.round(speed*1000);Au.pandeiroLoopCache=Au.pandeiroLoopCache||{};let stretched=Au.pandeiroLoopCache[key];if(!stretched){stretched=stretchBufferPreservePitch(b,speed);Au.pandeiroLoopCache[key]=stretched;}const src=C.createBufferSource(),g=C.createGain();src.buffer=stretched;g.gain.value=.9*v;src.connect(g);g.connect(Au.pandeiro);src.start(t);return;}return;}
+  if(inst==='pandeiroLoop'){const b=Au.sampleBuffers&&Au.sampleBuffers.pandeiroLoop;if(b){const speed=Math.max(.25,Math.min(5,b.duration*(Pl.bpm||60)/120)),key=Math.round(speed*1000);Au.pandeiroLoopCache=Au.pandeiroLoopCache||{};let stretched=Au.pandeiroLoopCache[key];if(!stretched){stretched=stretchBufferPreservePitch(b,speed);Au.pandeiroLoopCache[key]=stretched;}const src=C.createBufferSource(),g=C.createGain();src.buffer=stretched;g.gain.value=.9*v;src.connect(g);g.connect(Au.pandeiro);src.start(t);return;}return;}
   const sampleKey=({triangle:'triangleOpen',triangleMute:'triangleClosed',triangleOpen2:'triangleOpen2'})[inst]||inst,sample=Au.sampleBuffers&&Au.sampleBuffers[sampleKey];if(sample){playS(sample,t,(inst==='pandeiro'?.65:.78)*v,0,1,D);return;}
   if(typeof kit==='string'&&kit.startsWith('sf:')){if(sfDrumPlay(inst,kit,t,v))return;kit='kit';}
   if(kit==='brush'){
