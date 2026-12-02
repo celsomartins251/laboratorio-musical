@@ -355,7 +355,10 @@ body[data-v=editor] #nav,body.pl-on #nav{display:none}
 #v-improv .rl-head{height:auto;min-height:62px;padding:8px 12px;border-bottom:1px solid var(--line);gap:8px}
 #v-improv .rl-head h1{font-size:19px;letter-spacing:.2px}
 #v-improv .rl-head .rl-sub{font-size:11px;color:var(--mut);font-weight:600;letter-spacing:1.3px;text-transform:uppercase}
-#v-improv .rl-content{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px 12px 30px}
+#v-improv .rl-content{flex:1 1 0%;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:12px 12px 30px}
+/* Cabeçalhos dos grupos na lista de ferramentas/escala */
+#v-improv select optgroup{color:#e5b85c;font-weight:800;background:#11151c}
+#v-improv select option{background:#11151c;color:#f4f6f9}
 .rl-card{background:var(--glass);border:1px solid var(--edge);border-radius:16px;padding:14px;margin:0 0 12px}
 .rl-card h2{font-size:15px;letter-spacing:1px;margin:0 0 10px;text-transform:uppercase}
 .rl-muted{color:var(--mut);font-size:12px;line-height:1.45}
