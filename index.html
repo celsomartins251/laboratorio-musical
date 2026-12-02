@@ -1149,7 +1149,8 @@ function drum(inst,t,v,kit){
     case'snare':playS(pick(S.snare),t,.55*v,dk(v*1.1),rr(.985,1.015));break;
     case'rim':playS(S.rim,t,.45*v,0,rr(.985,1.015));break;
     case'shaker':nz(t,.065,'bandpass',rr(6600,8000),.9,.1*v,D,.009);break;
-    case'conga':{const o=C.createOscillator(),g=C.createGain();o.frequency.setValueAtTime(420,t);o.frequency.exponentialRampToValueAtTime(290,t+.08);g.gain.setValueAtTime(.3*v,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g);g.connect(D);o.start(t);o.stop(t+.22);nz(t,.03,'bandpass',1900,2,.09*v,D);break;}
+    case'hhOpen':nz(t,.18,'highpass',7200,.7,.13*v,D,.002);break;
+    case'congaOpen':case'congaLow':case'conga':{const o=C.createOscillator(),g=C.createGain(),low=inst==='congaLow';o.frequency.setValueAtTime(low?245:(inst==='congaOpen'?520:420),t);o.frequency.exponentialRampToValueAtTime(low?165:(inst==='congaOpen'?350:290),t+(low?.12:.08));g.gain.setValueAtTime((low?.34:.3)*v,t);g.gain.exponentialRampToValueAtTime(.001,t+(low?.24:.2));o.connect(g);g.connect(D);o.start(t);o.stop(t+(low?.26:.22));nz(t,.03,'bandpass',low?850:1900,2,.09*v,D);break;}
     case'clave':tone('sine',2450,t,t+.09,D,.22*v);tone('sine',3650,t,t+.05,D,.07*v);break;
     case'cowbell':{const f=C.createBiquadFilter();f.type='bandpass';f.frequency.value=1700;f.Q.value=.9;f.connect(D);tone('square',587,t,t+.16,f,.11*v);tone('square',845,t,t+.16,f,.11*v);break;}
     case'triangleMute':case'triangle':{const g=C.createGain(),a=C.createOscillator(),b=C.createOscillator(),d=inst==='triangleMute'?.075:.22;a.type=b.type='sine';a.frequency.setValueAtTime(2460,t);b.frequency.setValueAtTime(3180,t);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.13*v,t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+d);a.connect(g);b.connect(g);g.connect(D);a.start(t);b.start(t);a.stop(t+d+.02);b.stop(t+d+.02);break;}
