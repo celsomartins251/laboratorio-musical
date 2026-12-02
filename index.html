@@ -1133,11 +1133,46 @@ function brushSweep(t,dur,v,dest){
   g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.075*v,t+dur*.16);g.gain.setValueAtTime(.075*v,t+dur*.58);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
   s.connect(f);f.connect(g);g.connect(dest||Au.drums);s.start(t,Math.random()*1.5);s.stop(t+dur+.02);
 }
+function stretchBufferPreservePitch(input,speed){
+  if(!input||Math.abs(speed-1)<.001)return input;
+  const frame=2048,hop=1024,radius=Math.min(512,Math.round(input.sampleRate*.008)),searchStep=16;
+  const outLength=Math.max(frame,Math.ceil(input.length/speed)),channels=input.numberOfChannels;
+  const output=Au.ctx.createBuffer(channels,outLength,input.sampleRate),weight=new Float32Array(outLength);
+  const source=Array.from({length:channels},(_,c)=>input.getChannelData(c));
+  const target=Array.from({length:channels},(_,c)=>output.getChannelData(c));
+  let outPos=0,previous=0,first=true;
+  while(outPos<outLength){
+    let chosen=0;
+    if(!first){
+      const expected=Math.round(previous+hop*speed);
+      const low=Math.max(0,expected-radius),high=Math.min(input.length-frame,expected+radius);
+      let best=-Infinity;
+      for(let candidate=low;candidate<=high;candidate+=searchStep){
+        let cross=0,a2=0,b2=0;
+        for(let j=0;j<hop;j+=4){
+          const a=source[0][previous+hop+j],b=source[0][candidate+j];
+          cross+=a*b;a2+=a*a;b2+=b*b;
+        }
+        const score=cross/Math.sqrt(a2*b2+1e-12);
+        if(score>best){best=score;chosen=candidate;}
+      }
+      if(best===-Infinity)chosen=Math.max(0,Math.min(input.length-frame,expected));
+    }
+    for(let j=0;j<frame&&outPos+j<outLength;j++){
+      const w=.5-.5*Math.cos(2*Math.PI*j/frame),oi=outPos+j,si=chosen+j;
+      weight[oi]+=w;
+      for(let c=0;c<channels;c++)target[c][oi]+=source[c][si]*w;
+    }
+    previous=chosen;first=false;outPos+=hop;
+  }
+  for(let i=0;i<outLength;i++)if(weight[i]>.00001)for(let c=0;c<channels;c++)target[c][i]/=weight[i];
+  return output;
+}
 function drum(inst,t,v,kit){
   if(kit==='none')return;
   if(kit==='perc'){if(inst==='ride'||inst==='hh')inst='shaker';else if(['snare','hhp'].includes(inst))return;}
   const bus=drumBus(inst),C=Au.ctx,D=Au[bus]||Au.drums,S=Au.ds;
-  if(inst==='pandeiroLoop'){const b=Au.sampleBuffers&&Au.sampleBuffers.pandeiroLoop;if(b){const src=C.createBufferSource(),g=C.createGain();src.buffer=b;src.playbackRate.value=Math.max(.5,Math.min(2,(Pl.bpm||60)/60));g.gain.value=.9*v;src.connect(g);g.connect(Au.pandeiro);src.start(t);return;}return;}
+  if(inst==='pandeiroLoop'){const b=Au.sampleBuffers&&Au.sampleBuffers.pandeiroLoop;if(b){const speed=Math.max(.5,Math.min(2,(Pl.bpm||60)/60)),key=Math.round(speed*1000);Au.pandeiroLoopCache=Au.pandeiroLoopCache||{};let stretched=Au.pandeiroLoopCache[key];if(!stretched){stretched=stretchBufferPreservePitch(b,speed);Au.pandeiroLoopCache[key]=stretched;}const src=C.createBufferSource(),g=C.createGain();src.buffer=stretched;g.gain.value=.9*v;src.connect(g);g.connect(Au.pandeiro);src.start(t);return;}return;}
   const sampleKey=({triangle:'triangleOpen',triangleMute:'triangleClosed',triangleOpen2:'triangleOpen2'})[inst]||inst,sample=Au.sampleBuffers&&Au.sampleBuffers[sampleKey];if(sample){playS(sample,t,(inst==='pandeiro'?.65:.78)*v,0,1,D);return;}
   if(typeof kit==='string'&&kit.startsWith('sf:')){if(sfDrumPlay(inst,kit,t,v))return;kit='kit';}
   if(kit==='brush'){
