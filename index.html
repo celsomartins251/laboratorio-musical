@@ -2020,7 +2020,7 @@ function chartHTML(song,o={}){
     let mk='';
     if(b.sec)mk+='<span class="mk sec">'+esc(b.sec)+'</span>';
     const vb=vbi[i];if(vb){cls.push('vbar');mk+='<span class="vb'+(vb.s?' s':'')+'">'+(vb.s?'<span class="vl"'+(b.sec?' style="left:34px"':'')+'>'+vb.n+'.</span>':'')+'</span>';}
-    const sg=st.forceMeter||(['midi_repo_choro','midi_repo_pandeiro_loop'].includes(st.id)?[2,4]:(b.sig||(i===0?song.sig:null)));
+    const sg=b.sig||(i===0?(st.forceMeter||(['midi_repo_choro','midi_repo_pandeiro_loop'].includes(st.id)?[2,4]:song.sig)):null);
     if(sg)mk+='<span class="mk sig">'+sg[0]+'\n'+sg[1]+'</span>';
     const mt=marksText(b);if(mt)mk+='<span class="mk sy">'+esc(mt)+'</span>';
     const tc=String(b.t||'').match(/^\s*([2-4])\s*x\s*$/i);const repCount=Number(b.times)||Number(tc&&tc[1])||0;const ty=clamp(Number(b.tY)||(tc||repCount?12:70),8,88);if(repCount>=2)mk+='<span class="mk repcount" data-text="1" style="top:'+ty+'%">'+repCount+'x</span>';if(b.t&&!tc)mk+='<span class="mk tx" data-text="1" style="top:'+ty+'%">'+esc(b.t)+'</span>';
