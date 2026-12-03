@@ -1184,7 +1184,7 @@ function drum(inst,t,v,kit){
   if(kit==='none')return;
   if(kit==='perc'){if(inst==='ride'||inst==='hh')inst='shaker';else if(['snare','hhp'].includes(inst))return;}
   const bus=drumBus(inst),C=Au.ctx,D=Au[bus]||Au.drums,S=Au.ds;
-  if(inst==='pandeiroLoop'){const b=Au.sampleBuffers&&Au.sampleBuffers.pandeiroLoop;if(b){const speed=Math.max(.25,Math.min(5,b.duration*(Pl.bpm||60)/120)),key=Math.round(speed*1000);Au.pandeiroLoopCache=Au.pandeiroLoopCache||{};let stretched=Au.pandeiroLoopCache[key];if(!stretched){stretched=stretchBufferPreservePitch(b,speed);Au.pandeiroLoopCache[key]=stretched;}const src=C.createBufferSource(),g=C.createGain();src.buffer=stretched;g.gain.value=.9*v;src.connect(g);g.connect(Au.pandeiro);src.start(t);return;}return;}
+  if(inst==='pandeiroLoop'){const b=Au.sampleBuffers&&Au.sampleBuffers.pandeiroLoop;if(b){const speed=Math.max(.25,Math.min(5,b.duration*(Pl.bpm||60)/120));const src=C.createBufferSource(),g=C.createGain();src.buffer=b;src.playbackRate.setValueAtTime(speed,t);g.gain.value=.9*v;src.connect(g);g.connect(Au.pandeiro);src.start(t);return;}return;}
   const sampleKey=({triangle:'triangleOpen',triangleMute:'triangleClosed',triangleOpen2:'triangleOpen2'})[inst]||inst,sample=Au.sampleBuffers&&Au.sampleBuffers[sampleKey];if(sample){playS(sample,t,(inst==='pandeiro'?.65:.78)*v,0,1,D);return;}
   if(typeof kit==='string'&&kit.startsWith('sf:')){if(sfDrumPlay(inst,kit,t,v))return;kit='kit';}
   if(kit==='brush'){
@@ -1526,7 +1526,7 @@ function playBeat(){
     /* Choro: os acordes entram estritamente na grade do compasso/tempo da cifra.
        Não usar padrão genérico com swing nem antecipar ataques por voicings aleatórios. */
     if(cp&&!cp.nc&&(k===0||changed)){
-      const hold=Math.max(.08,chordLimitBeats(k)*spb*.92);
+      const hold=Math.max(.08,chordLimitBeats(k)*spb*.99);
       choroChordVoicing(cur).forEach((m,i)=>pianoNote(m,t+i*.003,hold,.68,tm.piano));
     }
   }else if(st.forroArrangement){
@@ -1566,7 +1566,7 @@ function playBeat(){
     if(cp&&!cp.nc){
       const q=qInfo(cp.q),pc=k===0?cp.root:mod12(cp.root+(q.fifth??7));
       const near=nearestPc(pc,Pl.prevBass,31,43);
-      evs.push({off:0,m:near,len:.9,v:.92});
+      evs.push({off:0,m:near,len:.99,v:.92});
     }
   }else if(st.forroArrangement){
     /* Baixo do Piseiro: os ataques acompanham os quatro ataques do bumbo
