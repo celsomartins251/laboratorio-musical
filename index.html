@@ -2149,6 +2149,22 @@ function uiLoop(){
   }
   if(Pl.on||Pl.q.length)P.raf=requestAnimationFrame(uiLoop);else{P.raf=0;}
 }
+function scrollActiveChartBar(el){
+  const w=$('#chartwrap');if(!w||!el)return;
+  const wr=w.getBoundingClientRect(),br=el.getBoundingClientRect();
+  const topLimit=wr.top+14;
+  let bottomLimit=wr.bottom-18;
+  const ctrl=$('#ctrl');
+  if($('#v-player').classList.contains('controls-visible')&&ctrl){
+    const cr=ctrl.getBoundingClientRect();
+    if(cr.top<wr.bottom&&cr.bottom>wr.top)bottomLimit=Math.min(bottomLimit,cr.top-12);
+  }
+  let target=w.scrollTop;
+  if(br.bottom>bottomLimit)target+=br.top-wr.top-w.clientHeight*.28;
+  else if(br.top<topLimit)target+=br.top-wr.top-14;
+  else return;
+  w.scrollTo({top:Math.max(0,Math.min(target,w.scrollHeight-w.clientHeight)),behavior:'smooth'});
+}
 function onBeat(e){
   const bd=$('#countbadge');bd.style.display='block';bd.textContent=(S.reps>=21?'Refrão '+(e.chorus+1):'Refrão '+(e.chorus+1)+'/'+S.reps)+' • '+e.bpm+' bpm';
   if(e.shift!==P.shift){P.shift=e.shift;renderChart();P.curBar=-1;}
@@ -2157,7 +2173,7 @@ function onBeat(e){
   if(P.curBar!==e.bar){
     $$('#chart .bar.cur').forEach(x=>x.classList.remove('cur'));
     const el=chart.querySelector('.bar[data-i="'+e.bar+'"]');
-    if(el){el.classList.add('cur');const w=$('#chartwrap');const top=el.offsetTop;if(top<w.scrollTop+10||top>w.scrollTop+w.clientHeight-el.offsetHeight-10)w.scrollTo({top:Math.max(0,top-w.clientHeight*.3),behavior:'smooth'});}
+    if(el){el.classList.add('cur');scrollActiveChartBar(el);}
     P.curBar=e.bar;
     if(curView==='improv'&&RL.follow&&e.bar>=0)RL.sync(e.bar);
   }
