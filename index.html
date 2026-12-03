@@ -862,6 +862,13 @@ function mapStyle(name){
 }
 
 /* ===== Vozes: piano / baixo ===== */
+function choroChordVoicing(chord){
+  const p=parseChord(chord);if(!p||p.nc)return[];
+  const o=qInfo(p.q),intervals=[0,o.third,o.fifth,o.seventh,...o.add].filter(x=>x!=null);
+  const unique=[...new Set(intervals.map(mod12))].sort((a,b)=>a-b);
+  const base=48+mod12(p.root-48);
+  return unique.map(i=>base+i);
+}
 function pianoVoicing(chord,ext){
   const p=parseChord(chord);if(!p||p.nc)return[];
   const o=qInfo(p.q);const rt=p.root;
@@ -1520,7 +1527,7 @@ function playBeat(){
        Não usar padrão genérico com swing nem antecipar ataques por voicings aleatórios. */
     if(cp&&!cp.nc&&(k===0||changed)){
       const hold=Math.max(.08,chordLimitBeats(k)*spb*.92);
-      getVoicing(cur,S.ext).forEach((m,i)=>pianoNote(m,t+i*.003,hold,.68,tm.piano));
+      choroChordVoicing(cur).forEach((m,i)=>pianoNote(m,t+i*.003,hold,.68,tm.piano));
     }
   }else if(st.forroArrangement){
     const hc=shiftChord(chordAtBeat(chs,k),Pl.shift,fl),before=k>0?shiftChord(chordAtBeat(chs,k-1),Pl.shift,fl):null;
@@ -1553,7 +1560,15 @@ function playBeat(){
   }
   /* baixo */
   let evs;
-  if(st.forroArrangement){
+  if(st.id==='midi_repo_choro'){
+    /* Choro em 2/4: fundamental no primeiro tempo e quinta no segundo. */
+    evs=[];
+    if(cp&&!cp.nc){
+      const q=qInfo(cp.q),pc=k===0?cp.root:mod12(cp.root+(q.fifth??7));
+      const near=nearestPc(pc,Pl.prevBass,31,43);
+      evs.push({off:0,m:near,len:.9,v:.92});
+    }
+  }else if(st.forroArrangement){
     /* Baixo do Piseiro: os ataques acompanham os quatro ataques do bumbo
        do MIDI original (tempos 2, 2&, 4 e 4&), com raízes nos tempos 1 e 3.
        A bateria não é recriada nem modificada; o baixo apenas se encaixa nela. */
@@ -2005,7 +2020,7 @@ function chartHTML(song,o={}){
     let mk='';
     if(b.sec)mk+='<span class="mk sec">'+esc(b.sec)+'</span>';
     const vb=vbi[i];if(vb){cls.push('vbar');mk+='<span class="vb'+(vb.s?' s':'')+'">'+(vb.s?'<span class="vl"'+(b.sec?' style="left:34px"':'')+'>'+vb.n+'.</span>':'')+'</span>';}
-    const sg=b.sig||(i===0?song.sig:null);
+    const sg=st.forceMeter||(['midi_repo_choro','midi_repo_pandeiro_loop'].includes(st.id)?[2,4]:(b.sig||(i===0?song.sig:null)));
     if(sg)mk+='<span class="mk sig">'+sg[0]+'\n'+sg[1]+'</span>';
     const mt=marksText(b);if(mt)mk+='<span class="mk sy">'+esc(mt)+'</span>';
     const tc=String(b.t||'').match(/^\s*([2-4])\s*x\s*$/i);const repCount=Number(b.times)||Number(tc&&tc[1])||0;const ty=clamp(Number(b.tY)||(tc||repCount?12:70),8,88);if(repCount>=2)mk+='<span class="mk repcount" data-text="1" style="top:'+ty+'%">'+repCount+'x</span>';if(b.t&&!tc)mk+='<span class="mk tx" data-text="1" style="top:'+ty+'%">'+esc(b.t)+'</span>';
