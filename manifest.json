@@ -3,7 +3,7 @@
   "short_name": "Lab. Musical",
   "description": "Laboratório Musical com banco de sons embutido",
   "lang": "pt-BR",
-  "start_url": "./?v=lm-v159",
+  "start_url": "./?v=lm-v160",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
