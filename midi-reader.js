@@ -1,7 +1,7 @@
 /* Leitor MIDI completo do Laboratório Musical: preserva canais, partes e seções Yamaha. */
 (function(){
 'use strict';
-const drumMap={17:'conga',18:'conga',19:'conga',20:'conga',21:'shaker',22:'shaker',23:'shaker',24:'conga',25:'conga',26:'conga',27:'conga',28:'conga',29:'conga',30:'conga',31:'conga',32:'conga',33:'conga',34:'conga',35:'surdo',36:'surdo',37:'tamborim',38:'snare',39:'snare',40:'snare',41:'snare',42:'hh',43:'snare',44:'hhp',45:'snare',46:'hhOpen',47:'snare',48:'snare',49:'ride',50:'snare',51:'ride',52:'ride',53:'ride',54:'shaker',55:'ride',56:'cowbell',57:'ride',58:'ride',59:'ride',60:'bongoHigh',61:'bongoLow',62:'conga',63:'congaOpen',64:'congaLow',65:'tamborim',66:'tamborim',67:'agogoHigh',68:'agogoLow',69:'shaker',70:'shaker',71:'shaker',72:'shaker',73:'shaker',74:'shaker',75:'clave',76:'clave',77:'clave',78:'conga',79:'conga',80:'triangleMute',81:'triangle',82:'shaker',83:'shaker',84:'shaker',85:'shaker',86:'shaker',87:'shaker',88:'shaker',89:'shaker'};
+const drumMap={17:'conga',18:'conga',19:'conga',20:'conga',21:'shaker',22:'shaker',23:'shaker',24:'conga',25:'conga',26:'conga',27:'conga',28:'conga',29:'conga',30:'conga',31:'conga',32:'conga',33:'conga',34:'conga',35:'kick',36:'kick',37:'aroCaixaBateria',38:'snare',39:'snare',40:'snare',41:'snare',42:'hh',43:'snare',44:'hhp',45:'snare',46:'hhOpen',47:'snare',48:'snare',49:'ride',50:'snare',51:'ride',52:'ride',53:'ride',54:'shaker',55:'ride',56:'cowbell',57:'ride',58:'ride',59:'ride',60:'bongoHigh',61:'bongoLow',62:'conga',63:'congaOpen',64:'congaLow',65:'tamborim',66:'tamborim',67:'agogoHigh',68:'agogoLow',69:'shaker',70:'shaker',71:'shaker',72:'shaker',73:'shaker',74:'shaker',75:'aroCaixaBateria',76:'aroCaixaBateria',77:'aroCaixaBateria',78:'conga',79:'conga',80:'triangleMute',81:'triangle',82:'shaker',83:'shaker',84:'shaker',85:'shaker',86:'shaker',87:'shaker',88:'shaker',89:'shaker'};
 function parse(input,name){
  const u=input instanceof Uint8Array?input:new Uint8Array(input),v=new DataView(u.buffer,u.byteOffset,u.byteLength);
  const str=(o,n)=>String.fromCharCode(...u.subarray(o,o+n)),utf8=(o,n)=>new TextDecoder('utf-8').decode(u.subarray(o,o+n)).trim(),u32=o=>v.getUint32(o,false),u16=o=>v.getUint16(o,false);
@@ -39,7 +39,7 @@ function parse(input,name){
   tracks.push({name:tname,events:ev});
   p=end;
  }
- const isYamaha=markers.length>0;const trackInstrument=name=>{const n=String(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();if(/zabumba.*grave|grave.*zabumba/.test(n))return'zabumbaGrave';if(/zabumba.*agud|agud.*zabumba/.test(n))return'zabumbaAguda';if(/zabumba.*vareta|vareta.*zabumba/.test(n))return'zabumbaVareta';if(/aro.*caixa|caixa.*aro/.test(n))return'aroCaixa';if(/triangulo.*fechad|fechad.*triangulo/.test(n))return'triangleMute';if(/triangulo.*2|segundo.*triangulo/.test(n))return'triangleOpen2';if(/triangulo/.test(n))return'triangle';if(/surdo\s*2|surdo.*dois|2.*surdo/.test(n))return'surdo2';if(/surdo/.test(n))return'surdo';if(/pandeiro/.test(n))return'pandeiro';if(/tamborim/.test(n))return'tamborim';if(/ganz|ganza/.test(n))return'ganza';if(/shaker|shake|chocalho/.test(n))return'ganza';if(/agog/.test(n))return'agogoHigh';if(/bongo/.test(n))return'bongoHigh';if(/conga/.test(n))return'conga';return null;};
+ const isYamaha=markers.length>0;const trackInstrument=name=>{const n=String(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();if(/zabumba.*grave|grave.*zabumba/.test(n))return'zabumbaGrave';if(/zabumba.*agud|agud.*zabumba/.test(n))return'zabumbaAguda';if(/zabumba.*vareta|vareta.*zabumba/.test(n))return'zabumbaVareta';if(/aro.*caixa|caixa.*aro/.test(n))return'aroCaixa';if(/triangulo.*fechad|fechad.*triangulo/.test(n))return'triangleMute';if(/triangulo.*2|segundo.*triangulo/.test(n))return'triangleOpen2';if(/triangulo/.test(n))return'triangle';if(/surdo\s*2|surdo.*dois|2.*surdo/.test(n))return'surdo2';if(/surdo/.test(n))return'surdo';if(/pandeiro/.test(n))return'pandeiro';if(/tamborim|tamburim/.test(n))return'tamborim';if(/tanta|tantan/.test(n))return'tantan';if(/repique/.test(n))return'congaOpen';if(/ganz|ganza/.test(n))return'ganza';if(/shaker|shake|chocalho/.test(n))return'ganza';if(/agog/.test(n))return'agogoHigh';if(/bongo/.test(n))return'bongoHigh';if(/conga/.test(n))return'conga';return null;};
  if(!Number.isFinite(min))throw Error('O MIDI não contém notas.');
  const origin=min;
  const beats=num*4/den,barTicks=ppq*beats;
@@ -51,16 +51,16 @@ function parse(input,name){
   const byChannel={};tr.events.forEach(e=>{(byChannel[e.channel]||(byChannel[e.channel]=[])).push(e.note);});
   for(const e of tr.events){
    const avg=(byChannel[e.channel]||[]).reduce((a,b)=>a+b,0)/Math.max(1,(byChannel[e.channel]||[]).length);
-   const isDr=isYamaha?(e.channel===8||e.channel===9):(/drum|bateria|percuss|kit|zabumba|surdo|pandeiro|tamborim|ganz|shaker|chocalho|aro.*caixa|triangulo/.test(nm)||e.channel===9);
-   const isBass=isYamaha?e.channel===10:(/bass|baixo/.test(nm)||avg<46);
+   const namedBass=/bass|baixo/.test(nm);const isDr=!namedBass&&(/drum|bateria|percuss|kit|zabumba|surdo|pandeiro|tamborim|ganz|shaker|chocalho|aro.*caixa|triangulo|tantan|repique|efeitos/.test(nm)||(isYamaha?(e.channel===8||e.channel===9):e.channel===9));
+   const isBass=namedBass||(!isDr&&(isYamaha?e.channel===10:avg<46));
    const role=isDr?'drums':(isBass?'bass':'piano');
    if(e.tick<origin)continue;
    const bi=Math.floor((e.tick-origin)/barTicks);if(bi>=bars.length)continue;
    const rel=e.tick-origin,beat=(rel%barTicks)/ppq,len=Math.max(.04,Math.min(8,(e.end-e.tick)/ppq));
    if(role==='drums'){
-    const inst=namedInst||drumMap[e.note]||(e.note<35?'conga':'shaker');
-    bars[bi].push({role,inst,beat,len,velocity:e.velocity/127,note:e.note,channel:e.channel,program:e.program,track:e.track});
-   }else bars[bi].push({role,beat,len,velocity:e.velocity/127,note:e.note,channel:e.channel,program:e.program,track:e.track});
+    let inst=namedInst||drumMap[e.note]||(e.note<35?'conga':'shaker');if(/tanta|tantan/.test(nm))inst='tantan';if(/repique/.test(nm))inst=({60:'conga',63:'congaOpen'})[e.note]||'congaOpen';
+    bars[bi].push({role,inst,beat,len,velocity:e.velocity/127,note:e.note,channel:e.channel,program:e.program,track:e.track,sourceTick:rel,trackName:tr.name});
+   }else bars[bi].push({role,beat,len,velocity:e.velocity/127,note:e.note,channel:e.channel,program:e.program,track:e.track,sourceTick:rel,trackName:tr.name});
   }
  }
  bars.forEach(b=>b.sort((a,c)=>a.beat-c.beat));
@@ -68,7 +68,7 @@ function parse(input,name){
  if(!bars.some(b=>b.length))throw Error('O MIDI não contém eventos de notas utilizáveis.');
  const sections=[];const seen=new Set();
  markers.sort((a,b)=>a.tick-b.tick).forEach(m=>{const key=m.label.toLowerCase()+':'+m.tick;if(!seen.has(key)){seen.add(key);sections.push({name:m.label,tick:m.tick,bar:Math.max(0,Math.floor((m.tick-origin)/barTicks))});}});
- return{name:(name||'Arranjo MIDI completo').replace(/\.(mid|midi)$/i,''),trackInfo:tracks.map((tr,i)=>({index:i,name:tr.name||('Trilha '+(i+1)),events:tr.events.length,instrument:trackInstrument(tr.name)})),bpm:Math.max(30,Math.min(300,Math.round(60000000/tempo))),beats,bars,sections,format:fmt,ppq,tracks:tracks.length,channels:[...new Set(tracks.flatMap(t=>t.events.map(e=>e.channel)))],version:6};
+ return{name:(name||'Arranjo MIDI completo').replace(/\.(mid|midi)$/i,''),trackInfo:tracks.map((tr,i)=>({index:i,name:tr.name||('Trilha '+(i+1)),events:tr.events.length,instrument:trackInstrument(tr.name)})),bpm:Math.max(30,Math.min(300,Math.round(60000000/tempo))),beats,bars,sections,format:fmt,ppq,tracks:tracks.length,channels:[...new Set(tracks.flatMap(t=>t.events.map(e=>e.channel)))],version:14};
 }
 window.LMMidiReader={parse};
 })();

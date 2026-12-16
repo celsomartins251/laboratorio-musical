@@ -3,30 +3,30 @@
   "short_name": "Lab. Musical",
   "description": "Laboratório Musical com banco de sons embutido",
   "lang": "pt-BR",
-  "start_url": "https://celsomartins251.github.io/laboratorio-musical/?v=lm-v17",
-  "scope": "https://celsomartins251.github.io/laboratorio-musical/",
+  "start_url": "./?v=lm-v159",
+  "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#000000",
   "theme_color": "#000000",
   "icons": [
     {
-      "src": "/laboratorio-musical/icon-192.png",
+      "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/laboratorio-musical/icon-512.png",
+      "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/laboratorio-musical/icon-maskable-512.png",
+      "src": "./icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     }
   ]
-}
+}\n
