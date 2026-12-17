@@ -297,7 +297,7 @@ body[data-v=editor] #nav,body.pl-on #nav{display:none}
 [data-theme=sepia] #panel.mixer{--bg2:#eadfc4;--fg:#3b2f1e;--mut:#7a6a50;--ac:#8a4b0f;--ac2:#6b3a0b;--line:#cbb98f;--panel:#efe5cb;--btn:#e0d3b0;--cur:rgba(138,75,15,.2)}
 /* ===== Mixer (console) ===== */
 #panel.open.mixer{height:min(70vh,580px)}
-.mixer{display:flex;gap:7px;padding:8px 0 8px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}.mixer.dragging{cursor:grabbing;scroll-snap-type:none}.mixer .chn{flex:0 0 68px;scroll-snap-align:start}
+.mixer{display:flex;gap:7px;padding:8px 0 8px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}.mixer.dragging{cursor:grabbing;scroll-snap-type:none}.mixer .chn{flex:0 0 68px;scroll-snap-align:start}
 .chn{background:var(--bg2);border:1px solid var(--line);border-top:3px solid var(--cc);border-radius:12px;padding:9px 3px 8px;display:flex;flex-direction:column;align-items:center;gap:7px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
 .cn-name{font-size:9.5px;letter-spacing:1.4px;font-weight:700;color:var(--cc)}
 .cn-row{display:flex;gap:6px;height:180px;align-items:stretch}
@@ -3084,17 +3084,15 @@ function pMix(pin){
     const at=e=>{const r=f.getBoundingClientRect();set(1-(e.clientY-r.top-15)/(r.height-30));};
     cap.addEventListener('pointerdown',e=>{
       if(e.button!==undefined&&e.button!==0)return;
-      e.preventDefault();e.stopPropagation();drag={id:e.pointerId,x:e.clientX,y:e.clientY,startScroll:$('#mixer',pin).scrollLeft,moved:false,mode:null};
+      if(e.target!==cap)return;
+      e.preventDefault();e.stopPropagation();drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
       try{cap.setPointerCapture(e.pointerId);}catch(x){}
     });
     cap.addEventListener('pointermove',e=>{
       if(!drag||drag.id!==e.pointerId)return;
-      const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-      if(!drag.mode&&Math.max(Math.abs(dx),Math.abs(dy))<5)return;
-      if(!drag.mode)drag.mode=Math.abs(dx)>Math.abs(dy)?'pan':'volume';
-      drag.moved=true;
-      if(drag.mode==='pan')$('#mixer',pin).scrollLeft=drag.startScroll-dx;
-      else at(e);
+      const dy=e.clientY-drag.y;
+      if(Math.abs(dy)<7)return;
+      drag.moved=true;at(e);
     });
     const end=e=>{if(!drag||e.pointerId!==undefined&&drag.id!==e.pointerId)return;drag=null;};
     ['pointerup','pointercancel','lostpointercapture'].forEach(t=>cap.addEventListener(t,end));
@@ -3104,8 +3102,9 @@ function pMix(pin){
   let pan=null;
   rail.addEventListener('pointerdown',e=>{
     if(e.button!==undefined&&e.button!==0)return;
-    if(e.target.closest('.fader,button,input,select'))return;
-    pan={id:e.pointerId,x:e.clientX,start:rail.scrollLeft,moved:false};
+    if(e.target.closest('button,input,select'))return;
+    pan={id:e.pointerId,x:e.clientX,y:e.clientY,start:rail.scrollLeft,moved:false};
+    try{rail.setPointerCapture(e.pointerId);}catch(x){}
   });
   rail.addEventListener('pointermove',e=>{
     if(!pan||pan.id!==e.pointerId)return;
