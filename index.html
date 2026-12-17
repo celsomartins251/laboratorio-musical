@@ -2572,9 +2572,9 @@ function homeSearch(){
 function plMenu(id){
   const p=DB.playlists.find(x=>x.id===id);if(!p)return;
   menu(p.name,[
+   {t:'IMPORTAR PLAYLIST PARA ESTA…',ic:'folder',fn:()=>importPlaylistInto(p.id)},
    {t:'Renomear',ic:'edit',fn:()=>promptBox('Renomear playlist',p.name,v=>{p.name=v;save();renderHome();if(curView==='list')renderList();})},
    {t:'Duplicar',ic:'copy',fn:()=>{DB.playlists.push({id:nid(),name:p.name+' (cópia)',ids:[...p.ids]});save();renderHome();}},
-   {t:'Importar músicas de outra playlist…',ic:'folder',fn:()=>importPlaylistInto(p.id)},
    {t:'Adicionar músicas da biblioteca…',ic:'note',fn:()=>addToPlaylistPicker(p)},
    {t:'Exportar (arquivo .json)',ic:'share',fn:()=>exportPlaylist(p)},
    {t:'Excluir playlist (as músicas ficam na biblioteca)',ic:'del',dg:true,fn:()=>confirmBox('Excluir a playlist "'+esc(p.name)+'"?',()=>{DB.playlists=DB.playlists.filter(x=>x!==p);save();renderHome();if(curView==='list')goHome();},'Excluir')}
