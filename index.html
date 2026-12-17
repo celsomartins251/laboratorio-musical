@@ -297,7 +297,7 @@ body[data-v=editor] #nav,body.pl-on #nav{display:none}
 [data-theme=sepia] #panel.mixer{--bg2:#eadfc4;--fg:#3b2f1e;--mut:#7a6a50;--ac:#8a4b0f;--ac2:#6b3a0b;--line:#cbb98f;--panel:#efe5cb;--btn:#e0d3b0;--cur:rgba(138,75,15,.2)}
 /* ===== Mixer (console) ===== */
 #panel.open.mixer{height:min(70vh,580px)}
-.mixer{display:flex;gap:7px;padding:8px 0 8px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}.mixer .chn{flex:0 0 68px;scroll-snap-align:start}
+.mixer{display:flex;gap:7px;padding:8px 0 8px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}.mixer.dragging{cursor:grabbing;scroll-snap-type:none}.mixer .chn{flex:0 0 68px;scroll-snap-align:start}
 .chn{background:var(--bg2);border:1px solid var(--line);border-top:3px solid var(--cc);border-radius:12px;padding:9px 3px 8px;display:flex;flex-direction:column;align-items:center;gap:7px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
 .cn-name{font-size:9.5px;letter-spacing:1.4px;font-weight:700;color:var(--cc)}
 .cn-row{display:flex;gap:6px;height:180px;align-items:stretch}
@@ -3084,18 +3084,46 @@ function pMix(pin){
     const at=e=>{const r=f.getBoundingClientRect();set(1-(e.clientY-r.top-15)/(r.height-30));};
     cap.addEventListener('pointerdown',e=>{
       if(e.button!==undefined&&e.button!==0)return;
-      e.preventDefault();e.stopPropagation();drag={id:e.pointerId,y:e.clientY,moved:false};
+      e.preventDefault();e.stopPropagation();drag={id:e.pointerId,x:e.clientX,y:e.clientY,startScroll:$('#mixer',pin).scrollLeft,moved:false,mode:null};
       try{cap.setPointerCapture(e.pointerId);}catch(x){}
     });
     cap.addEventListener('pointermove',e=>{
       if(!drag||drag.id!==e.pointerId)return;
-      if(!drag.moved&&Math.abs(e.clientY-drag.y)<4)return;
-      drag.moved=true;at(e);
+      const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+      if(!drag.mode&&Math.max(Math.abs(dx),Math.abs(dy))<5)return;
+      if(!drag.mode)drag.mode=Math.abs(dx)>Math.abs(dy)?'pan':'volume';
+      drag.moved=true;
+      if(drag.mode==='pan')$('#mixer',pin).scrollLeft=drag.startScroll-dx;
+      else at(e);
     });
     const end=e=>{if(!drag||e.pointerId!==undefined&&drag.id!==e.pointerId)return;drag=null;};
     ['pointerup','pointercancel','lostpointercapture'].forEach(t=>cap.addEventListener(t,end));
   });
-  const refreshMS=()=>{$$('.mb[data-m]',pin).forEach(b=>b.classList.toggle('on',!!S.mute[b.dataset.m]));$$('.mb[data-s]',pin).forEach(b=>b.classList.toggle('on',(Array.isArray(S.solo)?S.solo:(S.solo?[S.solo]:[])).includes(b.dataset.s)));};
+  // Arraste horizontal do console: mouse e toque. Os controles continuam independentes.
+  const rail=$('#mixer',pin);
+  let pan=null;
+  rail.addEventListener('pointerdown',e=>{
+    if(e.button!==undefined&&e.button!==0)return;
+    if(e.target.closest('.fader,button,input,select'))return;
+    pan={id:e.pointerId,x:e.clientX,start:rail.scrollLeft,moved:false};
+  });
+  rail.addEventListener('pointermove',e=>{
+    if(!pan||pan.id!==e.pointerId)return;
+    const dx=e.clientX-pan.x;
+    if(!pan.moved&&Math.abs(dx)<5)return;
+    pan.moved=true;rail.classList.add('dragging');rail.scrollLeft=pan.start-dx;
+    if(e.cancelable)e.preventDefault();
+  });
+  const endPan=e=>{if(!pan||e.pointerId!==undefined&&pan.id!==e.pointerId)return;pan=null;rail.classList.remove('dragging');};
+  ['pointerup','pointercancel','lostpointercapture'].forEach(t=>rail.addEventListener(t,endPan));
+  document.addEventListener('keydown',e=>{
+    if(!$('#panel').classList.contains('open')||!$('#panel').classList.contains('mixer'))return;
+    if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+    const el=e.target,tag=(el&&el.tagName||'').toLowerCase();
+    if(tag==='input'||tag==='textarea'||tag==='select'||(el&&el.isContentEditable))return;
+    e.preventDefault();rail.scrollBy({left:(e.key==='ArrowRight'?1:-1)*Math.max(120,rail.clientWidth*.7),behavior:'smooth'});
+  });
+  const refreshMS=()=>{$('.mb[data-m]',pin).forEach(b=>b.classList.toggle('on',!!S.mute[b.dataset.m]));$$('.mb[data-s]',pin).forEach(b=>b.classList.toggle('on',(Array.isArray(S.solo)?S.solo:(S.solo?[S.solo]:[])).includes(b.dataset.s)));};
   $$('.mb[data-m]',pin).forEach(b=>b.onclick=()=>{S.mute[b.dataset.m]=S.mute[b.dataset.m]?0:1;applyMix();refreshMS();saveSoon();});
   $$('.mb[data-s]',pin).forEach(b=>b.onclick=()=>{const a=Array.isArray(S.solo)?S.solo.slice():(S.solo?[S.solo]:[]),k=b.dataset.s,i=a.indexOf(k);if(i>=0)a.splice(i,1);else a.push(k);S.solo=a;applyMix();refreshMS();saveSoon();});
   mixMeters();
