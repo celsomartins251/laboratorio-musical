@@ -2765,12 +2765,18 @@ $('#chart').addEventListener('click',e=>{
   if(Pl.on)return;
   P.startBar=i;$('#chart .bar.start').forEach(x=>x.classList.remove('start'));if(S.showPos)b.classList.add('start');
 });
-$('#chart').addEventListener('dblclick',e=>{
-  const b=e.target.closest('.bar');if(!b||!P.song||!Pl.on||P.loopSel)return;
-  const i=+b.dataset.i,idx=Pl.seq.indexOf(i);if(idx<0)return;
-  e.preventDefault();e.stopPropagation();
-  Pl.pos=idx;Pl.beat=0;Pl.count=0;Pl.q=[];Pl.lastChord=null;
-});
+// Salto de compasso por duplo toque/clique explícito (touch, caneta ou mouse).
+let chartTap={time:0,index:-1,x:0,y:0};
+$('#chart').addEventListener('pointerup',e=>{
+  if(!Pl.on||P.loopSel||e.pointerType==='mouse'&&e.button!==0)return;
+  const b=e.target.closest('.bar');if(!b||!P.song)return;
+  const i=+b.dataset.i,now=Date.now(),dx=e.clientX-chartTap.x,dy=e.clientY-chartTap.y;
+  if(chartTap.index===i&&now-chartTap.time<420&&Math.hypot(dx,dy)<28){
+    const idx=Pl.seq.indexOf(i);
+    if(idx>=0){e.preventDefault();e.stopPropagation();Pl.pos=idx;Pl.beat=0;Pl.count=0;Pl.q=[];Pl.lastChord=null;}
+    chartTap={time:0,index:-1,x:0,y:0};
+  }else chartTap={time:now,index:i,x:e.clientX,y:e.clientY};
+},true);
 
 /* ======================= LOOP DE COMPASSOS ======================= */
 function updateLoopBtn(){const b=$('#t-loop');if(!b)return;
@@ -2875,6 +2881,12 @@ function mixLive(){
   const pin=$('#panel-in');pin.scrollTop=0;pMix(pin);
 }
 $('#fabm').onclick=mixLive;
+// Fechar o equalizador ao tocar em qualquer área externa, sem fechar ao interagir nele.
+document.addEventListener('pointerdown',e=>{
+  const v=$('#v-player'),panel=$('#panel');
+  if(!v||!v.classList.contains('mixlive')||!P.panel||e.target.closest('#panel')||e.target.closest('#fabm'))return;
+  closePanel();v.classList.remove('mixlive');
+},true);
 function uiLoop(){
   if(!Au.ctx)return;const now=Au.ctx.currentTime;
   while(Pl.q.length&&Pl.q[0].t<=now){
@@ -3069,9 +3081,15 @@ function pMix(pin){
     const k=f.dataset.k;
     const set=v=>{S.mix[k]=Math.round(clamp(v,0,1)*100)/100;applyMix();f.style.setProperty('--v',S.mix[k]);const d=$('#db-'+k,pin);if(d)d.textContent=fdb(S.mix[k]);saveSoon();};
     const at=e=>{const r=f.getBoundingClientRect();set(1-(e.clientY-r.top-15)/(r.height-30));};
-    f.addEventListener('pointerdown',e=>{e.preventDefault();try{f.setPointerCapture(e.pointerId);}catch(x){}f._d=true;at(e);});
+    // O fader só altera o volume quando o usuário pega diretamente o botão.
+    f.addEventListener('pointerdown',e=>{
+      if(!e.target.closest('.fcap'))return;
+      e.preventDefault();e.stopPropagation();
+      try{f.setPointerCapture(e.pointerId);}catch(x){}
+      f._d=true;at(e);
+    });
     f.addEventListener('pointermove',e=>{if(f._d)at(e);});
-    ['pointerup','pointercancel'].forEach(t=>f.addEventListener(t,()=>{f._d=false;}));
+    ['pointerup','pointercancel','lostpointercapture'].forEach(t=>f.addEventListener(t,()=>{f._d=false;}));
     f.addEventListener('dblclick',()=>set(DEF.mix[k]));
   });
   const refreshMS=()=>{$$('.mb[data-m]',pin).forEach(b=>b.classList.toggle('on',!!S.mute[b.dataset.m]));$$('.mb[data-s]',pin).forEach(b=>b.classList.toggle('on',(Array.isArray(S.solo)?S.solo:(S.solo?[S.solo]:[])).includes(b.dataset.s)));};
