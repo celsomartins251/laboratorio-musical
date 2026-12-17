@@ -2574,9 +2574,27 @@ function plMenu(id){
   menu(p.name,[
    {t:'Renomear',ic:'edit',fn:()=>promptBox('Renomear playlist',p.name,v=>{p.name=v;save();renderHome();if(curView==='list')renderList();})},
    {t:'Duplicar',ic:'copy',fn:()=>{DB.playlists.push({id:nid(),name:p.name+' (cópia)',ids:[...p.ids]});save();renderHome();}},
+   {t:'Importar músicas de outra playlist…',ic:'folder',fn:()=>importPlaylistInto(p.id)},
+   {t:'Adicionar músicas da biblioteca…',ic:'note',fn:()=>addToPlaylistPicker(p)},
    {t:'Exportar (arquivo .json)',ic:'share',fn:()=>exportPlaylist(p)},
    {t:'Excluir playlist (as músicas ficam na biblioteca)',ic:'del',dg:true,fn:()=>confirmBox('Excluir a playlist "'+esc(p.name)+'"?',()=>{DB.playlists=DB.playlists.filter(x=>x!==p);save();renderHome();if(curView==='list')goHome();},'Excluir')}
   ]);
+}
+function importPlaylistInto(targetId){
+  const target=DB.playlists.find(x=>x.id===targetId);if(!target)return;
+  const sources=DB.playlists.filter(x=>x.id!==targetId);
+  if(!sources.length){toast('Crie outra playlist para importar músicas dela.');return;}
+  menu('Importar músicas para "'+target.name+'"',sources.map(src=>({
+    t:src.name+' · '+plSongs(src).length+' músicas',ic:'folder',
+    fn:()=>{
+      const valid=src.ids.filter(id=>{const s=songById(id);return s&&!s.trash;});
+      const existing=new Set(target.ids),added=valid.filter(id=>!existing.has(id));
+      target.ids.push(...added);
+      save();renderHome();
+      if(curView==='list'&&L.coll.type==='pl'&&L.coll.id===targetId)renderList();
+      toast(added.length+' música(s) importada(s) de "'+src.name+'"'+(valid.length-added.length?' · '+(valid.length-added.length)+' já estavam na playlist':''));
+    }
+  })));
 }
 function newPlaylist(then){promptBox('Nova playlist','',v=>{const p={id:nid(),name:v,ids:[]};DB.playlists.push(p);save();renderHome();then&&then(p);});}
 function goHome(){stopAudioUI();show('home');renderHome();}
