@@ -2299,13 +2299,28 @@ function load(){
   /* No acesso de aluno, ocultar/remover apenas a playlist legada ALUNOS (30 músicas).
      A playlist Alunos (9 músicas) permanece; o banco global do professor não é alterado. */
   if(LM_STUDENT_ID){const nBefore=DB.playlists.length;DB.playlists=(DB.playlists||[]).filter(p=>String(p.name||'').trim()!=='ALUNOS');if(DB.playlists.length!==nBefore)save();}
-  if(!DB.seeded&&!DB.songs.length)seed();
+  if(!DB.seeded&&!DB.songs.length&&!LM_STUDENT_ID)seed();
 let sambaMigrated=false;
 (DB.songs||[]).forEach(song=>{if(song.style==='midi_repo_samba1'){song.style='samba';sambaMigrated=true;}});
 if(sambaMigrated)save();
 if(normalizeAlunosPlaylistOrder())save();
 }
 function save(){try{localStorage.setItem(LSK,JSON.stringify({songs:DB.songs,playlists:DB.playlists,uid:DB.uid,seeded:true,settings:S}));return true;}catch(e){toast('Armazenamento cheio. Exporte um backup (Configurações).');return false;}}
+async function seedStudentBaseline(){
+  if(!LM_STUDENT_ID||localStorage.getItem(LSK))return true;
+  try{
+    const response=await fetch('./student-baseline.json',{cache:'no-store'});
+    if(!response.ok)throw new Error('HTTP '+response.status);
+    const data=await response.json();
+    if(!data||data.app!=='real-lab'||!Array.isArray(data.songs)||!Array.isArray(data.playlists)||data.songs.length<1000)throw new Error('Banco inicial inválido');
+    DB.songs=data.songs;
+    DB.playlists=data.playlists.filter(p=>String(p.name||'').trim().toUpperCase()!=='ALUNOS');
+    const maxId=DB.songs.reduce((m,s)=>Math.max(m,Number(s.id)||0),0);
+    DB.uid=maxId+1;DB.seeded=true;
+    if(!save())throw new Error('Não foi possível salvar o banco inicial neste aparelho');
+    return true;
+  }catch(error){console.error('Banco inicial dos alunos:',error);toast('Não foi possível carregar o banco inicial. Verifique a conexão e atualize o aplicativo.',6500);return false;}
+}
 function saveSoon(){clearTimeout(saveTimer);saveTimer=setTimeout(save,350);}
 const nid=()=>DB.uid++;
 function toast(m,ms=2600){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',ms);}
@@ -3380,7 +3395,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 ICP.shuffle='M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z';
 ICP.lib='M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 5h-3v5.5c0 1.38-1.12 2.5-2.5 2.5S10 13.88 10 12.5s1.12-2.5 2.5-2.5c.57 0 1.08.19 1.5.51V5h4v2zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6z';
 $('#home-q').oninput=homeSearch;
-setIcons();load();midiStylesLoad();applyTheme();show('home');renderHome();setTimeout(sfBoot,600);setTimeout(()=>midiLoadRepository().catch(e=>console.warn('Biblioteca MIDI',e)),1100);
+setIcons();load();midiStylesLoad();applyTheme();show('home');if(LM_STUDENT_ID){renderHome();seedStudentBaseline().then(ok=>{if(ok)renderHome();});}else renderHome();setTimeout(sfBoot,600);setTimeout(()=>midiLoadRepository().catch(e=>console.warn('Biblioteca MIDI',e)),1100);
 
 
 /* =====================================================================
