@@ -2296,6 +2296,9 @@ function load(){
     if(j){DB.songs=j.songs||[];DB.playlists=j.playlists||[];DB.uid=j.uid||1;DB.seeded=!!j.seeded;
       const s=j.settings||{};S=Object.assign({},DEF,s);S.mix=Object.assign({},DEF.mix,s.mix||{});S.tim=Object.assign({},DEF.tim,s.tim||{});S.sf=Object.assign({},DEF.sf,s.sf||{});S.mute=Object.assign({},s.mute||{});S.solo=null;}
   }catch(e){}
+  /* No acesso de aluno, ocultar/remover apenas a playlist legada ALUNOS (30 músicas).
+     A playlist Alunos (9 músicas) permanece; o banco global do professor não é alterado. */
+  if(LM_STUDENT_ID){const nBefore=DB.playlists.length;DB.playlists=(DB.playlists||[]).filter(p=>String(p.name||'').trim()!=='ALUNOS');if(DB.playlists.length!==nBefore)save();}
   if(!DB.seeded&&!DB.songs.length)seed();
 let sambaMigrated=false;
 (DB.songs||[]).forEach(song=>{if(song.style==='midi_repo_samba1'){song.style='samba';sambaMigrated=true;}});
