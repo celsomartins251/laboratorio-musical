@@ -305,7 +305,7 @@ body[data-v=editor] #nav,body.pl-on #nav{display:none}
 .meter i{position:absolute;top:0;left:0;right:0;height:100%;background:#070707}
 .meter::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 3px,#070707 3px 4px)}
 .meter.off{visibility:hidden}
-.fader{position:relative;width:38px;touch-action:none;cursor:pointer;--v:.8}
+.fader{position:relative;width:38px;touch-action:pan-x;cursor:grab;--v:.8}.fader .ftrack,.fader .fscale{pointer-events:none}.fader .fcap{pointer-events:auto;touch-action:none;cursor:grab}
 .ftrack{position:absolute;left:50%;top:15px;bottom:15px;width:5px;margin-left:-2.5px;background:#050505;border:1px solid var(--line);border-radius:3px;box-shadow:inset 0 0 4px #000}
 .fscale{position:absolute;inset:0;pointer-events:none}
 .fscale span{position:absolute;left:0;width:5px;height:1px;background:var(--mut);transform:translateY(50%)}
@@ -3076,21 +3076,24 @@ function pMix(pin){
    '<div class="sub" style="justify-content:space-between"><span>Acordes com extensões</span><label class="sw"><input type="checkbox" id="mx-ext"'+(S.ext?' checked':'')+'><i></i><b></b></label></div>'+
    '<div class="mxs">Contagem</div><div class="lab" style="margin-top:4px"><span>Duração (compassos)</span></div><div class="rad">'+['0','1','2','auto'].map(v=>'<label><input type="radio" name="ci" value="'+v+'"'+(String(S.countIn)===v?' checked':'')+'>'+(v==='auto'?'Auto':v)+'</label>').join('')+'</div>'+
    '<div class="fr"><label>Clique 1</label>'+sel('mx-k1',CLICKS.map(c=>[c[0],c[1]]),S.click1)+'</div><div class="fr"><label>Clique 2</label>'+sel('mx-k2',CLICKS.map(c=>[c[0],c[1]]),S.click2)+'</div>';
-  /* faders */
+  /* Só altera o volume ao arrastar o botão móvel; tocar no trilho não altera nada. */
   $$('.fader',pin).forEach(f=>{
-    const k=f.dataset.k;
+    const k=f.dataset.k,cap=$('.fcap',f);
+    let drag=null;
     const set=v=>{S.mix[k]=Math.round(clamp(v,0,1)*100)/100;applyMix();f.style.setProperty('--v',S.mix[k]);const d=$('#db-'+k,pin);if(d)d.textContent=fdb(S.mix[k]);saveSoon();};
     const at=e=>{const r=f.getBoundingClientRect();set(1-(e.clientY-r.top-15)/(r.height-30));};
-    // O fader só altera o volume quando o usuário pega diretamente o botão.
-    f.addEventListener('pointerdown',e=>{
-      if(!e.target.closest('.fcap'))return;
-      e.preventDefault();e.stopPropagation();
-      try{f.setPointerCapture(e.pointerId);}catch(x){}
-      f._d=true;at(e);
+    cap.addEventListener('pointerdown',e=>{
+      if(e.button!==undefined&&e.button!==0)return;
+      e.preventDefault();e.stopPropagation();drag={id:e.pointerId,y:e.clientY,moved:false};
+      try{cap.setPointerCapture(e.pointerId);}catch(x){}
     });
-    f.addEventListener('pointermove',e=>{if(f._d)at(e);});
-    ['pointerup','pointercancel','lostpointercapture'].forEach(t=>f.addEventListener(t,()=>{f._d=false;}));
-    f.addEventListener('dblclick',()=>set(DEF.mix[k]));
+    cap.addEventListener('pointermove',e=>{
+      if(!drag||drag.id!==e.pointerId)return;
+      if(!drag.moved&&Math.abs(e.clientY-drag.y)<4)return;
+      drag.moved=true;at(e);
+    });
+    const end=e=>{if(!drag||e.pointerId!==undefined&&drag.id!==e.pointerId)return;drag=null;};
+    ['pointerup','pointercancel','lostpointercapture'].forEach(t=>cap.addEventListener(t,end));
   });
   const refreshMS=()=>{$$('.mb[data-m]',pin).forEach(b=>b.classList.toggle('on',!!S.mute[b.dataset.m]));$$('.mb[data-s]',pin).forEach(b=>b.classList.toggle('on',(Array.isArray(S.solo)?S.solo:(S.solo?[S.solo]:[])).includes(b.dataset.s)));};
   $$('.mb[data-m]',pin).forEach(b=>b.onclick=()=>{S.mute[b.dataset.m]=S.mute[b.dataset.m]?0:1;applyMix();refreshMS();saveSoon();});
