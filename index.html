@@ -2314,7 +2314,7 @@ async function seedStudentBaseline(){
     const data=await response.json();
     if(!data||data.app!=='real-lab'||!Array.isArray(data.songs)||!Array.isArray(data.playlists)||data.songs.length<1000)throw new Error('Banco inicial inválido');
     DB.songs=data.songs;
-    DB.playlists=data.playlists.filter(p=>String(p.name||'').trim().toUpperCase()!=='ALUNOS');
+    DB.playlists=data.playlists.filter(p=>String(p.name||'').trim()!=='ALUNOS');
     const maxId=DB.songs.reduce((m,s)=>Math.max(m,Number(s.id)||0),0);
     DB.uid=maxId+1;DB.seeded=true;
     if(!save())throw new Error('Não foi possível salvar o banco inicial neste aparelho');
