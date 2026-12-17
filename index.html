@@ -297,7 +297,7 @@ body[data-v=editor] #nav,body.pl-on #nav{display:none}
 [data-theme=sepia] #panel.mixer{--bg2:#eadfc4;--fg:#3b2f1e;--mut:#7a6a50;--ac:#8a4b0f;--ac2:#6b3a0b;--line:#cbb98f;--panel:#efe5cb;--btn:#e0d3b0;--cur:rgba(138,75,15,.2)}
 /* ===== Mixer (console) ===== */
 #panel.open.mixer{height:min(70vh,580px)}
-.mixer{display:flex;gap:7px;padding:8px 0 8px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}.mixer.dragging{cursor:grabbing;scroll-snap-type:none}.mixer .chn{flex:0 0 68px;scroll-snap-align:start}
+.mixer{display:flex;flex-wrap:nowrap;gap:7px;padding:8px 0 8px;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;touch-action:pan-x;cursor:grab;user-select:none;-webkit-user-select:none}.mixer.dragging{cursor:grabbing;scroll-snap-type:none}.mixer .chn{flex:0 0 68px;min-width:68px;scroll-snap-align:start}
 .chn{background:var(--bg2);border:1px solid var(--line);border-top:3px solid var(--cc);border-radius:12px;padding:9px 3px 8px;display:flex;flex-direction:column;align-items:center;gap:7px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
 .cn-name{font-size:9.5px;letter-spacing:1.4px;font-weight:700;color:var(--cc)}
 .cn-row{display:flex;gap:6px;height:180px;align-items:stretch}
@@ -3101,7 +3101,8 @@ function pMix(pin){
   const rail=$('#mixer',pin);
   let pan=null;
   rail.addEventListener('pointerdown',e=>{
-    if(e.button!==undefined&&e.button!==0)return;
+    // Toque usa a rolagem horizontal nativa do navegador; arraste manual fica para mouse.
+    if(e.pointerType!=='mouse'||e.button!==0)return;
     if(e.target.closest('button,input,select'))return;
     pan={id:e.pointerId,x:e.clientX,y:e.clientY,start:rail.scrollLeft,moved:false};
     try{rail.setPointerCapture(e.pointerId);}catch(x){}
