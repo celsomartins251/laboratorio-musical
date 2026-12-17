@@ -791,17 +791,15 @@ function isAlunosSong(song){
   return (DB.playlists||[]).some(p=>String(p.name||'').trim().toLowerCase()==='alunos'&&Array.isArray(p.ids)&&p.ids.includes(song.id));
 }
 function resolveChords(song,bi){
-  if(isAlunosSong(song)){
-    for(const b of (song.bars||[])){
-      if(!b.rep&&Array.isArray(b.ch)&&b.ch.length){
-        const first=b.ch.slice().sort((a,c)=>(Number(a.b)||0)-(Number(c.b)||0))[0];
-        if(first&&first.c)return[{c:first.c,b:0}];
-      }
-    }
-    return[{c:'n',b:0}];
-  }
+  /* Cada compasso usa sua própria cifra. A busca antiga especial de Alunos
+     encontrava o primeiro acorde da música inteira e o repetia em todos os
+     compassos, impedindo a execução das progressões dos exercícios. */
   let i=bi,g=0;
-  while(i>=0&&g++<999){const b=song.bars[i];if(!b.rep&&b.ch&&b.ch.length)return b.ch;i--;}
+  while(i>=0&&g++<999){
+    const b=song.bars[i];
+    if(b&&!b.rep&&Array.isArray(b.ch)&&b.ch.length)return b.ch;
+    i--;
+  }
   return[{c:'n',b:0}];
 }
 function chordAtBeat(chs,k){let r=chs[0].c;for(const x of chs){if(x.b<=k)r=x.c;}return r;}
