@@ -1450,8 +1450,13 @@ function stretchBufferPreservePitch(input,speed){
 function drum(inst,t,v,kit){
   if(kit==='none')return;
   if(kit==='perc')kit='kit';
-  /* Condução (prato e chimbal): gravação oficial do ride, em qualquer kit. Vassourinha e chimbal de pé (hhp) não mudam. */
-  if((inst==='ride'||inst==='hh'||inst==='hhOpen')&&!(kit==='brush'&&inst==='ride')){const s=Au.sampleBuffers&&Au.sampleBuffers.pratoRide;if(s){playS(s,t,.9*v,0,1,Au[drumBus(inst)]||Au.drums);return;}}
+  /* Forró, arrocha, pisadinha, xote, baião e afoxé: parte A com aro; parte B com caixa aberta e condução no prato. */
+  if(Pl.on&&Pl.lmAB){
+    if(/^(snare|rim|aroCaixa|aroCaixaBateria)$/.test(inst)){if(Pl.parteB)inst='snare';else{inst='rim';v*=1.5;}}
+    else if(Pl.parteB&&(inst==='hh'||inst==='hhOpen'))inst='ride';
+  }
+  /* Prato de condução: gravação oficial do ride, em qualquer kit (o chimbal continua chimbal). */
+  if(inst==='ride'&&kit!=='brush'){const s=Au.sampleBuffers&&Au.sampleBuffers.pratoRide;if(s){playS(s,t,.9*v,0,1,Au[drumBus(inst)]||Au.drums);return;}}
   /* Aro de caixa: sempre a gravação oficial Aro_Caixa.wav, em qualquer kit. */
   if(inst==='rim'||inst==='aroCaixa'||inst==='aroCaixaBateria'){const s=Au.sampleBuffers&&Au.sampleBuffers.aroCaixa;if(s){playS(s,t,.78*v,0,1,Au[drumBus(inst)]||Au.drums);return;}}
   const sfKit=typeof kit==='string'&&kit.startsWith('sf:')?kit:((kit==='kit'||!kit)&&SF.sf?sfDefaultKeys().kit:null);
@@ -1965,6 +1970,8 @@ function playBeat(){
     drum('ride',t,.8,tm.kit);drum('kick',t,.6,tm.kit);Pl.q.push({t:t+spb*1.6,type:'end'});Pl.on=false;clearInterval(Pl.timer);return;
   }
   const dois=Pl.dois=lmComp(song.style)===2,bi=Pl.seq[Pl.pos],nB=dois?4:st.forceMeter?beatsOfSig(st.forceMeter):beatsOfSig(sigAt(song,bi)),k=Pl.beat;
+  Pl.lmAB=!st.guaraniaArrangement&&(lmSanfona(st)||/afox/i.test(st.n||''));
+  {let i=bi;while(i>0&&!(song.bars[i]&&song.bars[i].sec))i--;Pl.parteB=!!song.bars[i]&&song.bars[i].sec==='B';}
   const chs=dois?lmPar(song):lmTres(song.style)?resolveChords(song,bi).map(x=>x.b>=3?{...x,b:2.5}:x):resolveChords(song,bi),fl=useFlats(song.key,Pl.shift);
   const chordLimitBeats=beat=>{const base=shiftChord(chordAtBeat(chs,beat),Pl.shift,fl);for(const x of chs){if(x.b>beat+1e-6&&shiftChord(x.c,Pl.shift,fl)!==base)return Math.max(.06,x.b-beat);}return Math.max(.06,nB-beat);};
   const cur=shiftChord(chordAtBeat(chs,k),Pl.shift,fl);
@@ -2271,8 +2278,9 @@ function playBeat(){
     const ratio=sourceBarsPerBar===2?1:nB/sourceBeats,keep=ev=>!(st.id==='midi_repo_extra_04'&&ev.channel===11&&ev.program===24);
     let rawMb=(st.midiBars[midiBarIndex]||[]).filter(keep);
     /* Pisadinha: os compassos 1 e 2 do MIDI só têm bumbo; a bateria completa (chimbal, triângulo e aro de caixa) está nos compassos 7 e 8. */
-    if(st.id==='midi_repo_extra_31'&&st.midiBars.length>=8)rawMb=rawMb.filter(e=>e.role!=='drums').concat(st.midiBars[6+(lmG()%2)].filter(e=>e.role==='drums').map(e=>e.inst==='aroCaixaBateria'?{...e,velocity:(e.velocity||.65)*2}:e));
+    if(st.id==='midi_repo_extra_31'&&st.midiBars.length>=8)rawMb=rawMb.filter(e=>e.role!=='drums').concat(st.midiBars[6+(lmG()%2)].filter(e=>e.role==='drums'));
     const mb=lmNormBars(st)[midiBarIndex].filter(keep);
+    if(st.id==='midi_repo_extra_35'&&st.midiBars.length>=16&&!rawMb.some(e=>e.role==='drums'&&e.inst==='kick'))rawMb=rawMb.concat(st.midiBars[8+midiBarIndex%8].filter(e=>e.role==='drums'&&e.inst==='kick'));
     const nextBarSym=shiftChord(resolveChords(song,Pl.seq[(Pl.pos+(dois?2:1))%Pl.seq.length])[0].c,Pl.shift,fl);
     const here=b=>{const x=b.beat*ratio+barOffset;return x>=k&&x<k+1;};
     /* corta a nota somente quando o acorde realmente muda */
