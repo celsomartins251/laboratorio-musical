@@ -969,6 +969,15 @@ function lmSambaSlice(beatPos,t,spb){
     src.connect(g);g.connect(Au[inst]);src.start(t,(beatPos%beats)*spb,spb+x);
   }
 }
+/* Baixo da Samba Batucada: tônica no tempo 1 e quinta no tempo 2 (aguda e grave, alternando a cada compasso 2/4). */
+function lmSambaBass(sym,beatPos,newChord){
+  const c=parseChord(sym);if(!c||c.nc)return null;
+  const root=nearestPc(c.bass!=null?c.bass:c.root,38,33,44);
+  if(beatPos%2===0||newChord)return{m:root,v:.86,len:.85};
+  const pc=mod12(c.root+qInfo(c.q).fifth);if(pc===mod12(root))return{m:root,v:.92,len:.95};
+  const up=root+mod12(pc-root),down=up-12;
+  return{m:Math.floor(beatPos/2)%2&&down>=28?down:up,v:.92,len:.95};
+}
 function midiStylesLoad(){if(window._lmMidiLoaded)return;window._lmMidiLoaded=true;try{const saved=JSON.parse(localStorage.getItem(MIDI_STORE)||'[]').filter(x=>!['midi_repo_app_levadas','midi_repo_forro_piseiro','midi_repo_forro_piseiro_audio','midi_repo_forro_piseiro_pattern','midi_repo_choro','midi_repo_jazz_ballad_brush','midi_repo_jazz_fast_brush','midi_repo_jazz_swing_132','midi_repo_jazz_up_swing_240','midi_repo_latin_jazz_112','midi_repo_new_bossa','midi_repo_new_pagode_moderno','midi_repo_new_pagode_romantico','midi_repo_new_samba_rock','midi_repo_new_samba_funk','midi_repo_new_maracatu','midi_repo_new_maracatu_2','midi_repo_new_frevo','midi_repo_new_frevo_2','midi_repo_extra_04'].includes(x.id));saved.forEach(x=>midiStyleAdd(x.data,x.id));ensureChoroStyles();ensureSambaBatucada();const choroStyleIndex=STYLES.findIndex(x=>x.id==='midi_repo_choro');if(choroStyleIndex>=0)STYLES.splice(choroStyleIndex,1);const removedRhythmIds=new Set(['midi_repo_extra_04','midi_repo_new_pagode_moderno','midi_repo_new_pagode_romantico']);for(let i=STYLES.length-1;i>=0;i--)if(removedRhythmIds.has(STYLES[i].id))STYLES.splice(i,1);const pandeiroLoopStyle=STYLES.find(x=>x.id==='midi_repo_pandeiro_loop');if(pandeiroLoopStyle){pandeiroLoopStyle.g='Ritmos Brasileiros';pandeiroLoopStyle.full=pandeiroLoopStyle.g+'-'+pandeiroLoopStyle.n;}STYLES.forEach(configureRepositoryMidiStyle);const mambo=STYLES.find(s=>s.id==='midi_repo_mambo'),salsa=STYLES.find(s=>s.id==='midi_repo_salsa');if(mambo)mambo.bpm=180;if(salsa)salsa.bpm=180;if(P.song&&P.song.style==='midi_repo_app_levadas'){P.song.style='midi_repo_mambo';P.song.bpm=180;}else if(P.song&&P.song.style==='midi_repo_mambo')P.song.bpm=180;else if(P.song&&P.song.style==='midi_repo_salsa')P.song.bpm=180;midiStylesSave();}catch(e){console.warn('MIDI salvo',e);}}
 function midiStylesSave(){const a=STYLES.filter(s=>s.midi).map(s=>({id:s.id,data:{name:s.n,group:s.g,bpm:s.bpm,beats:s.midiBeats,bars:s.midiBars,sections:s.midiSections||[],trackInfo:s.midiTracks||[],version:s.midiVersion||1}}));try{localStorage.setItem(MIDI_STORE,JSON.stringify(a));}catch(e){toast('Armazenamento local cheio: não foi possível guardar a levada MIDI.');}}
 function midiImportData(d,id){const s=midiStyleAdd(d,id);midiStylesSave();toast('Levada adicionada: '+s.n,3000);return s;}
@@ -2219,6 +2228,7 @@ function playBeat(){
     evs.sort((a,b)=>a.off-b.off);
     evs=evs.map(e=>{const b=k+e.off,lim=chordLimitBeats(b);return b+lim<nB-.001?{...e,len:Math.min(e.len,lim*.97)}:e;});
   }
+  if(st.sambaLoop){const h=lmSambaBass(cur,Pl.gbar*nB+k,k%2===1&&cur!==shiftChord(chordAtBeat(chs,k-1),Pl.shift,fl));evs=h?[{off:0,...h}]:[];}
   for(const e of lmNoBumbo(st)?[]:evs){const at=t+swingMap(e.off,sw)*spb;bassNote(e.m,at,e.len*spb,e.v,tm.bass);Pl.prevBass=e.m;}
   if(typeof RL!=='undefined'&&RL.soloBeat)RL.soloBeat(bi,k,t,spb,sw,nB);
   /* bateria */
@@ -2236,7 +2246,7 @@ function playBeat(){
     if(st.sambaLoop)lmSambaSlice(Pl.gbar*nB+k,t,spb);
     for(const ev of rawMb)if(!st.sambaLoop&&ev.role==='drums'&&here(ev)&&!(st.guaraniaArrangement&&(ev.inst!=='kick'||ev.beat>2.9)))lmDrumEv(ev,ratio,barOffset,st,ev.inst,t+(ev.beat*ratio+barOffset-k)*spb,(Number.isFinite(ev.velocity)?ev.velocity:.65)*(st.id==='midi_repo_extra_11'&&/^hh/.test(ev.inst)?.3:1),tm.kit);
     if(st.id==='midi_repo_extra_17'&&!st.guaraniaArrangement){const h=x=>x*(.92+Math.random()*.16);for(let j=0;j<4;j++){const x=t+j*.25*spb;if(j%2===0)drum('hh',x,h(j===0?.34:.26),tm.kit);drum('shaker',x,h([.3,.16,.24,.16][j]),tm.kit);}}
-    const ownBass=!lmNoBumbo(st)&&st.id!=='midi_repo_mambo'&&st.id!=='midi_repo_salsa';
+    const ownBass=!st.sambaLoop&&!lmNoBumbo(st)&&st.id!=='midi_repo_mambo'&&st.id!=='midi_repo_salsa';
     const voiced=LM_JAZZ.test(st.id)||LM_NEWPROG.test(st.id),done=[];
     if(lmNoBumbo(st)){
       const bumbos=[];
