@@ -1720,7 +1720,9 @@ function swingMap(f,sw){return f<.5?f*(sw/.5):sw+(f-.5)*((1-sw)/.5);}
 /* ======================= REPRODUÇÃO ======================= */
 const Pl={on:false,q:[]};
 function styleDrumKitKey(st){if(!st||String(st.g||'').toLowerCase()!=='jazz')return null;const brush=/brush|vassour/i.test(String(st.n||''))||st.kit==='brush';const key=brush?'sf:128:40':'sf:128:32';return sfHas(key)?key:null;}
-function effTimbre(st){const f=(v,d)=>(v&&v.startsWith('sf:')&&!sfHas(v))?d:(v||d);const autoKit=styleDrumKitKey(st);const sanfona=(st.forroArrangement||st.guaraniaArrangement)&&(!S.tim.piano||/^sf:0:[0-3]$/.test(S.tim.piano));return{piano:sanfona?'accordion-hn':f(S.tim.piano,st.piano),bass:f(S.tim.bass,st.bass),kit:autoKit||f(S.tim.kit,st.kit)};}
+/* Estilos que já abrem com sanfona: forró, piseiro, arrocha, pisadinha, xote, baião e vaneira (além da guarânia). */
+function lmSanfona(st){return!!st&&(!!st.forroArrangement||!!st.guaraniaArrangement||/forr[oó]|piseiro|arrocha|pi[sz]adinha|xote|bai[aã]o|van[eé]ira|van[eé]r[aã]o/i.test(st.n||''));}
+function effTimbre(st){const f=(v,d)=>(v&&v.startsWith('sf:')&&!sfHas(v))?d:(v||d);const autoKit=styleDrumKitKey(st);const sanfona=lmSanfona(st)&&(!S.tim.piano||/^sf:0:[0-3]$/.test(S.tim.piano));return{piano:sanfona?'accordion-hn':f(S.tim.piano,st.piano),bass:f(S.tim.bass,st.bass),kit:autoKit||f(S.tim.kit,st.kit)};}
 const voicingCache=new Map();
 function getVoicing(c,ext){const k=c+'|'+ext;if(!voicingCache.has(k))voicingCache.set(k,pianoVoicing(c,ext));return voicingCache.get(k);}
 function countBars(){const d=S.countIn;return d==='auto'?1:+d;}
@@ -2267,7 +2269,10 @@ function playBeat(){
     const sourceBeats=st.midiBeats||4,sourceBarsPerBar=nB===4&&sourceBeats===2?2:1,part=Math.floor(k/sourceBeats),barOffset=sourceBarsPerBar===2?part*sourceBeats:0;
     const midiBarIndex=(midiPlaybackBar(st,song,bi)*sourceBarsPerBar+(sourceBarsPerBar===2?part:0))%st.midiBars.length;
     const ratio=sourceBarsPerBar===2?1:nB/sourceBeats,keep=ev=>!(st.id==='midi_repo_extra_04'&&ev.channel===11&&ev.program===24);
-    const rawMb=(st.midiBars[midiBarIndex]||[]).filter(keep),mb=lmNormBars(st)[midiBarIndex].filter(keep);
+    let rawMb=(st.midiBars[midiBarIndex]||[]).filter(keep);
+    /* Pisadinha: os compassos 1 e 2 do MIDI só têm bumbo; a bateria completa (chimbal, triângulo e aro de caixa) está nos compassos 7 e 8. */
+    if(st.id==='midi_repo_extra_31'&&st.midiBars.length>=8)rawMb=rawMb.filter(e=>e.role!=='drums').concat(st.midiBars[6+(lmG()%2)].filter(e=>e.role==='drums').map(e=>e.inst==='aroCaixaBateria'?{...e,velocity:(e.velocity||.65)*2}:e));
+    const mb=lmNormBars(st)[midiBarIndex].filter(keep);
     const nextBarSym=shiftChord(resolveChords(song,Pl.seq[(Pl.pos+(dois?2:1))%Pl.seq.length])[0].c,Pl.shift,fl);
     const here=b=>{const x=b.beat*ratio+barOffset;return x>=k&&x<k+1;};
     /* corta a nota somente quando o acorde realmente muda */
@@ -3173,7 +3178,7 @@ function pMix(pin){
   };
   pin.innerHTML='<div class="ptitle">Mixer</div><div class="mixer" id="mixer">'+channels.map(strip).join('')+'</div>'+
    '<div class="mxs">Timbres</div>'+
-   '<div class="fr instrument-row"><label>Piano</label><div class="instrument-select-wrap"><div class="instrument-filter"><span aria-hidden="true">⌕</span><input id="mx-pt-search" type="text" placeholder="Buscar" aria-label="Buscar timbre de piano"></div>'+selI('mx-pt',OPT_P,S.tim.piano,'piano')+'</div></div>'+
+   '<div class="fr instrument-row"><label>Piano</label><div class="instrument-select-wrap"><div class="instrument-filter"><span aria-hidden="true">⌕</span><input id="mx-pt-search" type="text" placeholder="Buscar" aria-label="Buscar timbre de piano"></div>'+selI('mx-pt',OPT_P,P.song&&lmSanfona(styleById(P.song.style))?effTimbre(styleById(P.song.style)).piano:S.tim.piano,'piano')+'</div></div>'+
    '<div class="fr instrument-row"><label>Baixo</label><div class="instrument-select-wrap"><div class="instrument-filter"><span aria-hidden="true">⌕</span><input id="mx-bt-search" type="text" placeholder="Buscar" aria-label="Buscar timbre de baixo"></div>'+selI('mx-bt',OPT_B,S.tim.bass,'bass')+'</div></div>'+
    '<div class="fr instrument-row"><label>Bateria</label><div class="instrument-select-wrap"><div class="instrument-filter"><span aria-hidden="true">⌕</span><input id="mx-dt-search" type="text" placeholder="Buscar" aria-label="Buscar timbre de bateria"></div>'+selI('mx-dt',OPT_D,S.tim.kit,'drums')+'</div></div>'+
    '<div style="text-align:right;margin:6px 0"><button class="sub" id="mx-def" style="margin-left:auto">Instrumentos predeterminados</button></div>'+
