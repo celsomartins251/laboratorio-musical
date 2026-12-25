@@ -1380,7 +1380,7 @@ function buildDrumSamples(){
   Au.ds={ride:[0,1,2].map(()=>dBuf(dspRide(sr))),hh:[0,1].map(()=>dBuf(dspHat(sr))),hhp:dBuf(dspHatPed(sr)),kick:dBuf(dspKick(sr)),snare:[0,1].map(()=>dBuf(dspSnare(sr))),rim:dBuf(dspRim(sr))};
 }
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-async function loadInstrumentSamples(){const files={tamborim:'Tamborim.wav',surdo:'Surdo .wav',aroCaixa:'Aro_Caixa.wav',zabumbaGrave:'Zabumba_Grave.wav',zabumbaAguda:'Zabumba_Aguda.wav',zabumbaVareta:'Zabumba_Vareta.wav',pandeiroLoop:'Pandeiro_de_Choro_60.wav',triangleOpen:'Triângulo_Aberto1.wav',triangleOpen2:'Triângulo_Triangulo_aberto_2.wav',triangleClosed:'Triângulo_fechado.wav',samba_pandeiro:'samba-batucada/pandeiro.flac',samba_surdo:'samba-batucada/surdo-tempo2.flac',samba_tantan:'samba-batucada/tantan.flac',samba_repique:'samba-batucada/repique.flac'};Au.sampleBuffers={};await Promise.all(Object.entries(files).map(async([k,file])=>{try{const r=await fetch('./'+file.split('/').map(encodeURIComponent).join('/'));if(!r.ok)throw Error('HTTP '+r.status);Au.sampleBuffers[k]=await Au.ctx.decodeAudioData(await r.arrayBuffer());}catch(e){console.warn('Timbre WAV não carregado:',file,e);}}));Object.keys(LM_LOOP_AUDIO).forEach(lmLoopDecode);}
+async function loadInstrumentSamples(){const files={tamborim:'Tamborim.wav',surdo:'Surdo .wav',aroCaixa:'Aro_Caixa.wav',zabumbaGrave:'Zabumba_Grave.wav',zabumbaAguda:'Zabumba_Aguda.wav',zabumbaVareta:'Zabumba_Vareta.wav',pandeiroLoop:'Pandeiro_de_Choro_60.wav',triangleOpen:'Triângulo_Aberto1.wav',triangleOpen2:'Triângulo_Triangulo_aberto_2.wav',triangleClosed:'Triângulo_fechado.wav',samba_pandeiro:'samba-batucada/pandeiro.flac',samba_surdo:'samba-batucada/surdo-tempo2.flac',samba_tantan:'samba-batucada/tantan.flac',samba_repique:'samba-batucada/repique.flac',pratoRide:'Prato_Conducao_Ride.flac'};Au.sampleBuffers={};await Promise.all(Object.entries(files).map(async([k,file])=>{try{const r=await fetch('./'+file.split('/').map(encodeURIComponent).join('/'));if(!r.ok)throw Error('HTTP '+r.status);Au.sampleBuffers[k]=await Au.ctx.decodeAudioData(await r.arrayBuffer());}catch(e){console.warn('Timbre WAV não carregado:',file,e);}}));Object.keys(LM_LOOP_AUDIO).forEach(lmLoopDecode);}
 function playS(buf,t,gain,lp,rate,dest){
   const C=Au.ctx,s=C.createBufferSource(),g=C.createGain();s.buffer=buf;s.playbackRate.value=rate||1;g.gain.value=gain;
   if(lp){const f=C.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;f.Q.value=.4;s.connect(f);f.connect(g);}else s.connect(g);
@@ -1450,6 +1450,8 @@ function stretchBufferPreservePitch(input,speed){
 function drum(inst,t,v,kit){
   if(kit==='none')return;
   if(kit==='perc')kit='kit';
+  /* Condução (prato e chimbal): gravação oficial do ride, em qualquer kit. Vassourinha e chimbal de pé (hhp) não mudam. */
+  if((inst==='ride'||inst==='hh'||inst==='hhOpen')&&!(kit==='brush'&&inst==='ride')){const s=Au.sampleBuffers&&Au.sampleBuffers.pratoRide;if(s){playS(s,t,.9*v,0,1,Au[drumBus(inst)]||Au.drums);return;}}
   /* Aro de caixa: sempre a gravação oficial Aro_Caixa.wav, em qualquer kit. */
   if(inst==='rim'||inst==='aroCaixa'||inst==='aroCaixaBateria'){const s=Au.sampleBuffers&&Au.sampleBuffers.aroCaixa;if(s){playS(s,t,.78*v,0,1,Au[drumBus(inst)]||Au.drums);return;}}
   const sfKit=typeof kit==='string'&&kit.startsWith('sf:')?kit:((kit==='kit'||!kit)&&SF.sf?sfDefaultKeys().kit:null);
