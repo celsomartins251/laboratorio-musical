@@ -931,7 +931,7 @@ function brazilKitKey(st){if(!st)return null;const n=(String(st.id||'')+' '+Stri
 function midiStyleAdd(d,id){const sid=id||('midi_'+Date.now().toString(36));const found=STYLES.find(s=>s.id===sid);const group=d.group||'Ritmos Brasileiros',name=d.name||'Levada MIDI';if(found){found.g=group;found.n=name;found.full=group+'-'+name;found.bpm=d.bpm||found.bpm||120;found.midi=true;found.midiBeats=d.beats||found.midiBeats||4;if(Array.isArray(d.bars)&&d.bars.length)found.midiBars=d.bars;if(Array.isArray(d.sections))found.midiSections=d.sections;if(Array.isArray(d.trackInfo))found.midiTracks=d.trackInfo;found.midiVersion=d.version||1;return configureRepositoryMidiStyle(found);}const s={id:sid,g:group,n:name,full:group+'-'+name,bpm:d.bpm||120,sw:.5,piano:'piano',bass:'electric',kit:'kit',bk:'midi',d4:[],d3:[],c4:[],c3:[],midi:true,hidden:sid==='midi_repo_app_levadas'||sid==='midi_repo_extra_27',midiBeats:d.beats||4,midiBars:d.bars||[],midiSections:d.sections||[],midiTracks:d.trackInfo||[],midiVersion:d.version||1};STYLES.push(configureRepositoryMidiStyle(s));return s;}
 function ensureChoroStyles(){const loop=[[{role:'drums',inst:'pandeiroLoop',beat:0,len:2,velocity:.96}]],choro=[[{role:'drums',inst:'pandeiroLoop',beat:0,len:2,velocity:.96},{role:'drums',inst:'shaker',beat:.5,len:.12,velocity:.26},{role:'drums',inst:'shaker',beat:1.5,len:.12,velocity:.26},{role:'drums',inst:'surdo',beat:1,len:.22,velocity:.62}]];const a=midiStyleAdd({name:'Loop de Pandeiro',group:'Choro',bpm:60,beats:2,bars:loop,version:8},'midi_repo_pandeiro_loop'),b=midiStyleAdd({name:'Choro',group:'Choro',bpm:60,beats:2,bars:choro,version:8},'midi_repo_choro');a.forceMeter=b.forceMeter=[2,4];[a,b].forEach(s=>{s.sw=.5;s.piano='piano';s.bass='electric';s.kit='kit';s.bk='midi';s.c4=[];s.c3=[];s.d4=[];s.d3=[];s.forroArrangement=false;});}
 /* Samba Batucada: loops gravados a 80 BPM, tocados tempo a tempo. */
-const LM_SAMBA_LOOP={bpm:80,parts:{pandeiro:16,surdo:16,tantan:16,repique:24},gain:{pandeiro:.9,surdo:.75,tantan:.9,repique:.9}};
+const LM_SAMBA_LOOP={bpm:80,/* adianta em tempos: .25 = uma semicolcheia */adianta:{tantan:.75,pandeiro:.5},parts:{pandeiro:16,surdo:16,tantan:16,repique:24},gain:{pandeiro:.9,surdo:.75,tantan:.9,repique:.9}};
 function ensureSambaBatucada(){const bars=[Object.keys(LM_SAMBA_LOOP.parts).map(inst=>({role:'drums',inst,beat:0,len:2,velocity:1}))],s=midiStyleAdd({name:'Samba Batucada · 80 BPM',group:'Ritmos Brasileiros',bpm:80,beats:2,bars,version:1},'midi_repo_samba_batucada');Object.assign(s,{bpm:80,sambaLoop:true,sw:.5,piano:'piano',bass:'electric',kit:'kit',bk:'midi',c4:[],c3:[],d4:[],d3:[],forroArrangement:false});}
 const lmSambaStretch={},lmSambaHits=new WeakMap();
 /* Ritmos gravados em loop (4 compassos 2/4 = 8 tempos), tocados tempo a tempo. */
@@ -960,7 +960,7 @@ function lmFindHits(buf){
   const h=Math.round(buf.sampleRate/1000),n=Math.floor(buf.length/h),env=new Float32Array(n);
   for(let c=0;c<buf.numberOfChannels;c++){const d=buf.getChannelData(c);for(let i=0;i<n*h;i++){const a=Math.abs(d[i]),j=(i/h)|0;if(a>env[j])env[j]=a;}}
   const rise=i=>env[i]-(i>=3?env[i-3]:0);let max=0;for(let i=0;i<n;i++)max=Math.max(max,rise(i));
-  const hits=[];for(let i=0;i<n;i++)if(rise(i)>.12*max){hits.push(i*h);i+=89;}
+  const hits=[];for(let i=0;i<n;i++)if(rise(i)>.06*max){hits.push(i*h);i+=59;}
   return hits;
 }
 /* Muda o andamento sem mudar a afinação: cada batida toca na velocidade original e só o seu ponto de entrada muda. */
@@ -994,8 +994,8 @@ function lmSambaSlice(beatPos,t,spb){
     let c=lmSambaStretch[inst];
     if(!c||c.raw!==raw||c.bpm!==bpm)c=lmSambaStretch[inst]={raw,bpm,buf:lmRetime(raw,bpm/LM_SAMBA_LOOP.bpm)};
     const src=Au.ctx.createBufferSource(),g=Au.ctx.createGain(),v=LM_SAMBA_LOOP.gain[inst],x=.005;
-    src.buffer=c.buf;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+x);g.gain.setValueAtTime(v,t+spb);g.gain.linearRampToValueAtTime(0,t+spb+x);
-    src.connect(g);g.connect(Au[inst]);src.start(t,(beatPos%beats)*spb,spb+x);
+    src.buffer=c.buf;src.loop=true;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+x);g.gain.setValueAtTime(v,t+spb);g.gain.linearRampToValueAtTime(0,t+spb+x);
+    src.connect(g);g.connect(Au[inst]);src.start(t,((beatPos+(LM_SAMBA_LOOP.adianta[inst]||0))%beats)*spb,spb+x);
   }
 }
 /* Baixo da Samba Batucada: tônica no tempo 1 e quinta no tempo 2 (aguda e grave, alternando a cada compasso 2/4). */
@@ -2335,8 +2335,8 @@ function playBeat(){
     if(st.id==='midi_repo_extra_13')rawMb=rawMb.filter(e=>e.role!=='drums').concat(st.midiBars[0].filter(e=>e.role==='drums'&&/^(kick|snare|hh|hhOpen)$/.test(e.inst)));
     /* Bossa Nova 1: aro, bumbo e prato de condução. */
     if(st.id==='midi_repo_extra_16'&&st.midiBars.length>=2)rawMb=rawMb.filter(e=>e.role!=='drums').concat(st.midiBars[lmG()%2].filter(e=>e.role==='drums'&&/^(kick|aroCaixaBateria|hh)$/.test(e.inst)).map(e=>e.inst==='hh'?{...e,inst:'ride'}:e.inst==='aroCaixaBateria'?{...e,velocity:(e.velocity||.65)*1.5}:e));
-    /* Samba-reggae: no lugar da caixa, tom 2 em "1, 2, 2 e, 3" e tom 1 nas quatro semicolcheias do tempo 4. */
-    if(st.id==='midi_repo_extra_03')rawMb=rawMb.filter(e=>!(e.role==='drums'&&e.inst==='snare')).concat([[0,'tom2'],[1,'tom2'],[1.5,'tom2'],[2,'tom2'],[3,'tom1'],[3.25,'tom1'],[3.5,'tom1'],[3.75,'tom1']].map(([beat,inst])=>({role:'drums',inst,beat,len:.2,velocity:beat%1?.7:.9})));
+    /* Samba-reggae: tom 2 em "1, 2, 2 e, 3", tom 1 nas quatro semicolcheias do tempo 4 e caixa na 4ª semicolcheia do 1 e no "e" do 2 (repete nos tempos 3 e 4). */
+    if(st.id==='midi_repo_extra_03')rawMb=rawMb.filter(e=>!(e.role==='drums'&&e.inst==='snare')).concat([[0,'tom2'],[1,'tom2'],[1.5,'tom2'],[2,'tom2'],[3,'tom1'],[3.25,'tom1'],[3.5,'tom1'],[3.75,'tom1'],[.75,'snare'],[1.5,'snare'],[2.75,'snare'],[3.5,'snare']].map(([beat,inst])=>({role:'drums',inst,beat,len:.2,velocity:beat%1?.7:.9})));
     const nextBarSym=shiftChord(resolveChords(song,Pl.seq[(Pl.pos+(dois?2:1))%Pl.seq.length])[0].c,Pl.shift,fl);
     const here=b=>{const x=b.beat*ratio+barOffset;return x>=k&&x<k+1;};
     /* corta a nota somente quando o acorde realmente muda */
