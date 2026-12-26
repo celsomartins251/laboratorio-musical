@@ -1504,6 +1504,10 @@ function drum(inst,t,v,kit){
   const sfKit=typeof kit==='string'&&kit.startsWith('sf:')?kit:((kit==='kit'||!kit)&&SF.sf?sfDefaultKeys().kit:null);
   if(sfKit&&sfDrumPlay(inst,sfKit,t,v))return;
   if(inst==='hhOpenRock')inst='hhOpen';
+  if(inst==='tom1'||inst==='tom2'){ /* reserva caso o banco de sons não esteja carregado */
+    const C=Au.ctx,o=C.createOscillator(),g=C.createGain(),f=inst==='tom1'?170:105;o.frequency.setValueAtTime(f*1.35,t);o.frequency.exponentialRampToValueAtTime(f,t+.08);
+    g.gain.setValueAtTime(.7*v,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g);g.connect(Au.snare);o.start(t);o.stop(t+.32);return;
+  }
   const bus=drumBus(inst),C=Au.ctx,D=Au[bus]||Au.drums,S=Au.ds;
   if(inst==='pandeiroLoop'){const b=Au.sampleBuffers&&Au.sampleBuffers.pandeiroLoop;if(b){const speed=Math.max(.25,Math.min(5,b.duration*(Pl.bpm||60)/120));const src=C.createBufferSource(),g=C.createGain();src.buffer=b;src.playbackRate.setValueAtTime(speed,t);g.gain.value=.9*v;src.connect(g);g.connect(Au.pandeiro);src.start(t);return;}return;}
   const sampleKey=({triangle:'triangleOpen',triangleMute:'triangleClosed',triangleOpen2:'triangleOpen2',aroCaixaBateria:'aroCaixa'})[inst]||inst,sample=Au.sampleBuffers&&Au.sampleBuffers[sampleKey];
@@ -1617,8 +1621,8 @@ function sfSample(sf,idx){
   })().catch(e=>{delete sf.pend[idx];sf.cache[idx]=null;throw e;});
 }
 const SF_TRIM={piano:.78,bass:.85,drums:1.05};
-const SF_DRUM={hhOpenRock:[46],kick:[36,35],surdo:[41],tantan:[64,62],pandeiro:[54],tamborim:[76],snare:[38,40],rim:[37,38],hh:[42],hhp:[44],ride:[51,59],shaker:[82,70],bongoHigh:[60],bongoLow:[61],conga:[62],congaOpen:[63],congaLow:[64],agogoHigh:[67],agogoLow:[68],clave:[75],cowbell:[56],triangle:[81],triangleMute:[80],triangleOpen2:[81],aroCaixa:[37],aroCaixaBateria:[37],zabumbaGrave:[36],zabumbaAguda:[38,40],zabumbaVareta:[37]};
-const SF_DNOTES=[35,36,37,38,40,41,42,44,46,51,54,56,59,60,61,62,63,64,65,66,67,68,70,75,76,77,80,81,82];
+const SF_DRUM={tom1:[48,47],tom2:[43,45],hhOpenRock:[46],kick:[36,35],surdo:[41],tantan:[64,62],pandeiro:[54],tamborim:[76],snare:[38,40],rim:[37,38],hh:[42],hhp:[44],ride:[51,59],shaker:[82,70],bongoHigh:[60],bongoLow:[61],conga:[62],congaOpen:[63],congaLow:[64],agogoHigh:[67],agogoLow:[68],clave:[75],cowbell:[56],triangle:[81],triangleMute:[80],triangleOpen2:[81],aroCaixa:[37],aroCaixaBateria:[37],zabumbaGrave:[36],zabumbaAguda:[38,40],zabumbaVareta:[37]};
+const SF_DNOTES=[35,36,37,38,40,41,42,43,44,45,46,47,48,51,54,56,59,60,61,62,63,64,65,66,67,68,70,75,76,77,80,81,82];
 function sfPlay(slot,key,midi,t,dur,vel,drumChannel){
   const sf=SF.sf;if(!sf||!Au.ctx||typeof key!=='string')return false;
   const pi=sf.pmap[key.slice(3)];if(pi==null)return false;
@@ -1652,7 +1656,7 @@ function sfPlay(slot,key,midi,t,dur,vel,drumChannel){
   }
   return true;
 }
-function drumBus(inst){if(inst==='bongoHigh'||inst==='bongoLow')return'bongo';if(inst==='conga'||inst==='congaOpen'||inst==='congaLow')return'conga';if(inst==='pandeiroLoop'||inst==='pandeiro')return'pandeiro';if(inst==='tantan')return'tantan';if(inst==='zabumbaGrave')return'zabumbaGrave';if(inst==='zabumbaAguda')return'zabumbaAguda';if(inst==='zabumbaVareta')return'zabumbaVareta';if(inst==='aroCaixa'||inst==='aroCaixaBateria')return'aroCaixa';if(inst==='triangle'||inst==='triangleMute'||inst==='triangleOpen2')return'triangle';if(inst==='tamborim')return'tamborim';if(inst==='surdo')return'surdo';if(inst==='surdo2')return'surdo2';if(inst==='kick')return'kick';if(/^hh/.test(inst))return'hat';if(inst==='snare'||inst==='rim')return'snare';if(/^(ride|crash)/.test(inst))return'ride';if(inst==='ganza')return'ganza';if(inst==='shaker')return'shaker';if(inst==='agogoHigh'||inst==='agogoLow')return'agogo';return'drums';}
+function drumBus(inst){if(inst==='tom1'||inst==='tom2')return'snare';if(inst==='bongoHigh'||inst==='bongoLow')return'bongo';if(inst==='conga'||inst==='congaOpen'||inst==='congaLow')return'conga';if(inst==='pandeiroLoop'||inst==='pandeiro')return'pandeiro';if(inst==='tantan')return'tantan';if(inst==='zabumbaGrave')return'zabumbaGrave';if(inst==='zabumbaAguda')return'zabumbaAguda';if(inst==='zabumbaVareta')return'zabumbaVareta';if(inst==='aroCaixa'||inst==='aroCaixaBateria')return'aroCaixa';if(inst==='triangle'||inst==='triangleMute'||inst==='triangleOpen2')return'triangle';if(inst==='tamborim')return'tamborim';if(inst==='surdo')return'surdo';if(inst==='surdo2')return'surdo2';if(inst==='kick')return'kick';if(/^hh/.test(inst))return'hat';if(inst==='snare'||inst==='rim')return'snare';if(/^(ride|crash)/.test(inst))return'ride';if(inst==='ganza')return'ganza';if(inst==='shaker')return'shaker';if(inst==='agogoHigh'||inst==='agogoLow')return'agogo';return'drums';}
 function sfDrumPlay(inst,key,t,v){
   const drumInst=inst==='pandeiroLoop'?'pandeiro':inst,ns=SF_DRUM[drumInst];if(!ns)return false;
   const vv=Math.min(1,.35+.65*v),bus=drumBus(drumInst);
@@ -2331,6 +2335,8 @@ function playBeat(){
     if(st.id==='midi_repo_extra_13')rawMb=rawMb.filter(e=>e.role!=='drums').concat(st.midiBars[0].filter(e=>e.role==='drums'&&/^(kick|snare|hh|hhOpen)$/.test(e.inst)));
     /* Bossa Nova 1: aro, bumbo e prato de condução. */
     if(st.id==='midi_repo_extra_16'&&st.midiBars.length>=2)rawMb=rawMb.filter(e=>e.role!=='drums').concat(st.midiBars[lmG()%2].filter(e=>e.role==='drums'&&/^(kick|aroCaixaBateria|hh)$/.test(e.inst)).map(e=>e.inst==='hh'?{...e,inst:'ride'}:e.inst==='aroCaixaBateria'?{...e,velocity:(e.velocity||.65)*1.5}:e));
+    /* Samba-reggae: no lugar da caixa, tom 2 em "1, 2, 2 e, 3" e tom 1 nas quatro semicolcheias do tempo 4. */
+    if(st.id==='midi_repo_extra_03')rawMb=rawMb.filter(e=>!(e.role==='drums'&&e.inst==='snare')).concat([[0,'tom2'],[1,'tom2'],[1.5,'tom2'],[2,'tom2'],[3,'tom1'],[3.25,'tom1'],[3.5,'tom1'],[3.75,'tom1']].map(([beat,inst])=>({role:'drums',inst,beat,len:.2,velocity:beat%1?.7:.9})));
     const nextBarSym=shiftChord(resolveChords(song,Pl.seq[(Pl.pos+(dois?2:1))%Pl.seq.length])[0].c,Pl.shift,fl);
     const here=b=>{const x=b.beat*ratio+barOffset;return x>=k&&x<k+1;};
     /* corta a nota somente quando o acorde realmente muda */
