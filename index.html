@@ -1502,14 +1502,14 @@ function drum(inst,t,v,kit){
   /* Aro de caixa: sempre a gravação oficial Aro_Caixa.wav, em qualquer kit. */
   if(inst==='rim'||inst==='aroCaixa'||inst==='aroCaixaBateria'){const s=Au.sampleBuffers&&Au.sampleBuffers.aroCaixa;if(s){playS(s,t,.78*v,0,1,Au[drumBus(inst)]||Au.drums);return;}}
   const sfKit=typeof kit==='string'&&kit.startsWith('sf:')?kit:((kit==='kit'||!kit)&&SF.sf?sfDefaultKeys().kit:null);
-  if(sfKit&&sfDrumPlay(inst,sfKit,t,v))return;
+  if(sfKit&&inst!=='pandeiroLoop'&&sfDrumPlay(inst,sfKit,t,v))return;
   if(inst==='hhOpenRock')inst='hhOpen';
   if(inst==='tom1'||inst==='tom2'){ /* reserva caso o banco de sons não esteja carregado */
     const C=Au.ctx,o=C.createOscillator(),g=C.createGain(),f=inst==='tom1'?170:105;o.frequency.setValueAtTime(f*1.35,t);o.frequency.exponentialRampToValueAtTime(f,t+.08);
     g.gain.setValueAtTime(.7*v,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g);g.connect(Au.snare);o.start(t);o.stop(t+.32);return;
   }
   const bus=drumBus(inst),C=Au.ctx,D=Au[bus]||Au.drums,S=Au.ds;
-  if(inst==='pandeiroLoop'){const b=Au.sampleBuffers&&Au.sampleBuffers.pandeiroLoop;if(b){const speed=Math.max(.25,Math.min(5,b.duration*(Pl.bpm||60)/120));const src=C.createBufferSource(),g=C.createGain();src.buffer=b;src.playbackRate.setValueAtTime(speed,t);g.gain.value=.9*v;src.connect(g);g.connect(Au.pandeiro);src.start(t);return;}return;}
+  if(inst==='pandeiroLoop'){const C=Au.ctx,b=Au.sampleBuffers&&Au.sampleBuffers.pandeiroLoop;if(b){const speed=Math.max(.25,Math.min(5,b.duration*(Pl.bpm||60)/120));let c=lmSambaStretch.pandeiroLoop;if(!c||c.raw!==b||c.speed!==speed)c=lmSambaStretch.pandeiroLoop={raw:b,speed,buf:lmRetime(b,speed)};const src=C.createBufferSource(),g=C.createGain();src.buffer=c.buf;g.gain.value=.9*v;src.connect(g);g.connect(Au.pandeiro);src.start(t);}return;}
   const sampleKey=({triangle:'triangleOpen',triangleMute:'triangleClosed',triangleOpen2:'triangleOpen2',aroCaixaBateria:'aroCaixa'})[inst]||inst,sample=Au.sampleBuffers&&Au.sampleBuffers[sampleKey];
   /* Surdo e tamborim usam sempre as gravações WAV oficiais, independentemente do kit MIDI/SF2 da música. */
   if((inst==='surdo'||inst==='tamborim')&&!sample){console.warn('Amostra WAV obrigatória indisponível:',sampleKey);return;}
@@ -2314,7 +2314,7 @@ function playBeat(){
     evs.sort((a,b)=>a.off-b.off);
     evs=evs.map(e=>{const b=k+e.off,lim=chordLimitBeats(b);return b+lim<nB-.001?{...e,len:Math.min(e.len,lim*.97)}:e;});
   }
-  if(st.sambaLoop||st.lmLoop){const h=lmSambaBass(cur,Pl.gbar*nB+k,k%2===1&&cur!==shiftChord(chordAtBeat(chs,k-1),Pl.shift,fl));evs=h?[{off:0,...h}]:[];}
+  if(st.sambaLoop||st.lmLoop||st.id==='midi_repo_pandeiro_loop'){const h=lmSambaBass(cur,Pl.gbar*nB+k,k%2===1&&cur!==shiftChord(chordAtBeat(chs,k-1),Pl.shift,fl));evs=h?[{off:0,...h}]:[];}
   for(const e of lmNoBumbo(st)?[]:evs){const at=t+swingMap(e.off,sw)*spb;bassNote(e.m,at,e.len*spb,e.v,tm.bass);Pl.prevBass=e.m;}
   if(typeof RL!=='undefined'&&RL.soloBeat)RL.soloBeat(bi,k,t,spb,sw,nB);
   /* bateria */
@@ -2345,7 +2345,8 @@ function playBeat(){
     if(st.lmLoop)lmLoopSlice(st.lmLoop,Pl.gbar*nB+k,t,spb);
     for(const ev of rawMb)if(!st.sambaLoop&&!st.lmLoop&&ev.role==='drums'&&here(ev)&&!(st.guaraniaArrangement&&(ev.inst!=='kick'||ev.beat>2.9)))lmDrumEv(ev,ratio,barOffset,st,ev.inst,t+(ev.beat*ratio+barOffset-k)*spb,(Number.isFinite(ev.velocity)?ev.velocity:.65)*(st.id==='midi_repo_extra_11'&&/^hh/.test(ev.inst)?.3:1),tm.kit);
     if(st.id==='midi_repo_extra_17'&&!st.guaraniaArrangement){const h=x=>x*(.92+Math.random()*.16);for(let j=0;j<4;j++){const x=t+j*.25*spb;if(j%2===0)drum('hh',x,h(j===0?.34:.26),tm.kit);drum('shaker',x,h([.3,.16,.24,.16][j]),tm.kit);}}
-    const ownBass=!st.sambaLoop&&!st.lmLoop&&!lmNoBumbo(st)&&st.id!=='midi_repo_mambo'&&st.id!=='midi_repo_salsa'&&st.id!=='midi_repo_extra_30';
+    if(st.id==='midi_repo_pandeiro_loop')for(let j=0;j<4;j++)drum('shaker',t+j*.25*spb,[.34,.18,.26,.18][j],tm.kit); /* ovinho */
+    const ownBass=!st.sambaLoop&&!st.lmLoop&&st.id!=='midi_repo_pandeiro_loop'&&!lmNoBumbo(st)&&st.id!=='midi_repo_mambo'&&st.id!=='midi_repo_salsa'&&st.id!=='midi_repo_extra_30';
     const voiced=LM_JAZZ.test(st.id)||LM_NEWPROG.test(st.id),done=[];
     if(lmNoBumbo(st)){
       const bumbos=[];
